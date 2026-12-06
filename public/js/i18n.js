@@ -2,6 +2,9 @@
 export const STRINGS = {
   ko: {
     langName: "한국어",
+    langNames: { ko: "한국어", ja: "일본어" },
+    speakLang: "말하는 언어",
+    speakSwitched: (n) => `이제 ${n}로 알아들을게요`,
     otherLangName: "일본어",
     tagline: "말하면 바로 번역돼요. 일본 친구와 채팅하고 통화하세요.",
     nickname: "닉네임",
@@ -130,6 +133,9 @@ export const STRINGS = {
   },
   ja: {
     langName: "日本語",
+    langNames: { ko: "韓国語", ja: "日本語" },
+    speakLang: "話す言語",
+    speakSwitched: (n) => `${n}で聞き取ります`,
     otherLangName: "韓国語",
     tagline: "話すとすぐに翻訳。韓国の友達とチャットや通話をしよう。",
     nickname: "ニックネーム",

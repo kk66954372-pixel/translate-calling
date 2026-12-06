@@ -99,12 +99,13 @@ const OUTPUT_FORMAT = {
 };
 
 const PROMPTS = { v1: PROMPT_V1, v2: PROMPT_V2, v3: PROMPT_V3, v4: PROMPT_V4 };
-const PROMPT_VERSION = PROMPTS[process.env.TRANSLATION_PROMPT] ? process.env.TRANSLATION_PROMPT : "v3";
+const PROMPT_VERSION = PROMPTS[process.env.TRANSLATION_PROMPT] ? process.env.TRANSLATION_PROMPT : "v4";
 const SYSTEM_PROMPT = PROMPTS[PROMPT_VERSION];
 // v3 and v4 ask for {"translation": ...}; v1/v2 answer in plain text.
 const USE_JSON = PROMPT_VERSION === "v3" || PROMPT_VERSION === "v4";
-// How hard the model thinks. "low" is fastest; "medium" weighs nuance more (Sonnet 5.5: low/medium/high).
-const EFFORT = ["low", "medium", "high"].includes(process.env.TRANSLATION_EFFORT) ? process.env.TRANSLATION_EFFORT : "low";
+// How hard the model thinks (Sonnet 5.5: low/medium/high). Round 5 of the comparison: at "low", v4 once turned
+// 韓国語の先生 into 일본어 선생님; "medium" did not, at the same speed (~1.5 s) and cost.
+const EFFORT = ["low", "medium", "high"].includes(process.env.TRANSLATION_EFFORT) ? process.env.TRANSLATION_EFFORT : "medium";
 
 let client = null;
 function getClient() {
@@ -250,7 +251,7 @@ export async function callModel(
 
 export const translatorInfo = {
   mode: MODE,
-  model: MODE === "mock" ? null : `chat ${CHAT_MODEL}, captions ${CAPTION_MODEL}, prompt ${PROMPT_VERSION}`,
+  model: MODE === "mock" ? null : `chat ${CHAT_MODEL}, captions ${CAPTION_MODEL}, prompt ${PROMPT_VERSION}, effort ${EFFORT}`,
   dailyLimit: DAILY_LIMIT,
   usage,
 };

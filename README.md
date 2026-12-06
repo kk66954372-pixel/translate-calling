@@ -61,12 +61,13 @@ npm run dev:mock
 | `DEEPGRAM_API_KEY` | – | Deepgram API 키 (통화 음성 인식). 있으면 서버 음성 인식을 사용해 휴대폰에서도 자막이 동작 |
 | `STT` | 키가 있으면 `deepgram`, 없으면 `off` | `mock` 은 테스트용 가짜 음성 인식, `off` 는 브라우저 음성 인식만 사용 |
 | `DEEPGRAM_MODEL` | `nova-3` | Deepgram 모델 |
-| `STT_LANGUAGES` | 한·일 함께 | `native` 면 각자 처음 고른 언어로만 음성 인식 |
+| `STT_LANGUAGES` | 한 언어씩 | 통화 음성 인식은 한 번에 한 언어(기본: 각자 언어, 통화 화면의 🇰🇷/🇯🇵 버튼으로 전환). `multi` 면 한·일 동시 인식(오인식이 많아 기본에서 제외) |
 | `DAILY_STT_MINUTES` | `600` | 하루 최대 음성 인식 분량(분). `0`이면 무제한 |
 | `TRANSLATOR` | `claude` | `mock` 으로 두면 API 호출 없이 동작 |
 | `CHAT_MODEL` | `claude-sonnet-5-5` | 채팅 메시지 번역 모델 (`CLAUDE_MODEL` 도 인식) |
 | `CAPTION_MODEL` | `CHAT_MODEL` 과 같음 | 통화 자막 번역 모델 |
-| `TRANSLATION_PROMPT` | `v3` | 번역 지시문 버전 (`v1`/`v2`/`v3`, `src/translator.js`) |
+| `TRANSLATION_PROMPT` | `v4` | 번역 지시문 버전 (`v1`~`v4`, `src/translator.js`). v4: 누가 누구에게 말하는지 전달, 관계·말투를 대화에서 판단 |
+| `TRANSLATION_EFFORT` | `medium` | 번역 모델의 생각 정도 (`low`/`medium`/`high`) |
 | `TRANSLATION_COMPARE` | – | `1` 이면 서버 시작 시 번역 모델 비교(`src/compare.js`)를 한 번 실행해 결과를 로그에 남김 |
 | `PORT` | `3000` | 서버 포트 |
 | `CF_TURN_KEY_ID`, `CF_TURN_API_TOKEN` | – | Cloudflare TURN 키. 있으면 통화마다 임시 TURN 자격증명을 발급합니다 (월 1,000GB 무료). **모바일 데이터·다른 나라 간 통화에 권장** |

@@ -6,7 +6,7 @@ import { VoiceGate } from "./vad.js";
 export class ServerSTT {
   /**
    * @param {import("socket.io-client").Socket} socket
-   * @param {{onInterim: (t: string) => void, onError: (code: string) => void, shouldPause: () => boolean}} h
+   * @param {{onInterim: (t: string) => void, onError: (code: string) => void, shouldPause: () => boolean, lang: () => string}} h
    */
   constructor(socket, h) {
     this.socket = socket;
@@ -43,7 +43,7 @@ export class ServerSTT {
     this.prime();
     if (!this.ctx?.audioWorklet) return false;
     const ok = await new Promise((resolve) =>
-      this.socket.timeout(5000).emit("stt:start", { roomId }, (err, res) => resolve(!err && res?.ok)),
+      this.socket.timeout(5000).emit("stt:start", { roomId, lang: this.h.lang() }, (err, res) => resolve(!err && res?.ok)),
     );
     if (!ok) return false;
     try {
@@ -69,6 +69,11 @@ export class ServerSTT {
       this.#disconnect();
       return false;
     }
+  }
+
+  /** The speaker switched the language they are speaking: the server opens a stream in that language. */
+  setLang(lang) {
+    if (this.running) this.socket.emit("stt:lang", { lang });
   }
 
   stop() {

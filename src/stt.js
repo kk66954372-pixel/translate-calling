@@ -17,10 +17,10 @@ const DAILY_MINUTES = Number(process.env.DAILY_STT_MINUTES ?? 600);
 
 export const sttInfo = { mode: MODE === "deepgram" && !KEY ? "off" : MODE, model: MODEL };
 
-// Recognise Korean and Japanese in the same stream, whichever someone speaks (a Korean speaker practising
-// Japanese, or the other way round). If Deepgram refuses the multilingual setup, fall back for good to
-// each speaker's own language. STT_LANGUAGES=native forces that.
-let multiRefused = process.env.STT_LANGUAGES === "native";
+// Each stream recognises one language: the one the speaker picked in the call screen (their own by default).
+// Deepgram's "multi" mode heard Korean/Japanese calls as Persian, Telugu or Indonesian, so it is opt-in
+// only (STT_LANGUAGES=multi). If Deepgram refuses it, fall back for good to one language per stream.
+let multiRefused = process.env.STT_LANGUAGES !== "multi";
 export const speechLanguages = () => (multiRefused ? "native" : "ko+ja");
 
 function streamUrl(lang, multi) {
@@ -99,6 +99,11 @@ export function openStream(h) {
   }
   return sttInfo.mode === "mock" ? new MockStream(h) : new DeepgramStream(h);
 }
+
+// Text in a script that is neither Korean, Japanese nor Latin is a misrecognition: drop it rather than
+// show and translate it (Arabic/Persian, Hebrew, Cyrillic, Greek, Indic scripts, Thai, …).
+const FOREIGN = /[\u0370-\u03ff\u0400-\u04ff\u0590-\u05ff\u0600-\u06ff\u0700-\u08ff\u0900-\u0dff\u0e00-\u0eff\u1000-\u109f\u10a0-\u10ff]/;
+export const isMisheard = (text) => FOREIGN.test(text);
 
 // Japanese has no spaces between words, but transcripts can come back space-separated.
 const CJK = "\\u3000-\\u30ff\\u3400-\\u9fff\\uff00-\\uffef";
@@ -203,6 +208,7 @@ class DeepgramStream {
     if (msg.type === "UtteranceEnd") return this.#flush();
     if (msg.type !== "Results") return;
     const text = msg.channel?.alternatives?.[0]?.transcript?.trim() ?? "";
+    if (text && isMisheard(text)) return; // never show or translate it
     if (msg.is_final) {
       if (text) this.finals.push(text);
       if (msg.speech_final || msg.from_finalize) this.#flush();

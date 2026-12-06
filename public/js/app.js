@@ -22,7 +22,9 @@ const state = {
   account: null, // {email, google} of the signed-in user
   modal: null, // { kind, data }
   mic: true,
+  speakLang: load("speakLang", null), // the language I speak on calls (my own unless I switch, e.g. to practise)
 };
+const speakLang = () => state.speakLang ?? state.me?.lang ?? "ko";
 let T = STRINGS.ko;
 let call = null;
 let recognizer = null;
@@ -69,6 +71,7 @@ function applyI18n() {
     if (typeof v === "string") el.textContent = v;
   });
   $("#msg-input").placeholder = T.typeMessage;
+  renderSpeakBtn();
 }
 
 let toastTimer;
@@ -1226,6 +1229,7 @@ function getServerStt() {
   if (!state.stt) return null;
   serverStt ??= new ServerSTT(socket, {
     shouldPause: () => isSpeaking() || !state.mic,
+    lang: speakLang,
     onInterim: (text) => showMyCaption(text),
     onError: (code) => {
       serverSttFailed = true;
@@ -1264,7 +1268,7 @@ function startBrowserRecognition() {
   if (!state.mic) return;
   if (!recognizer) {
     let lastInterim = 0;
-    recognizer = new Recognizer(SPEECH_LANG[state.me.lang], {
+    recognizer = new Recognizer(SPEECH_LANG[speakLang()], {
       // Ignore the mic while a 🔊 pronunciation sample is playing, or while muted.
       shouldIgnore: () => isSpeaking() || !state.mic,
       onInterim: (text) => {
@@ -1284,7 +1288,7 @@ function startBrowserRecognition() {
       },
     });
   }
-  recognizer.lang = SPEECH_LANG[state.me.lang];
+  recognizer.lang = SPEECH_LANG[speakLang()];
   recognizer.start();
   showHeadphoneTip();
 }
@@ -1340,6 +1344,29 @@ $("#call-btn").addEventListener("click", () => {
   call?.start(state.roomId).catch(() => toast(T.mediaError));
 });
 $("#hangup-btn").addEventListener("click", () => call?.hangup());
+
+// The language I am speaking on this call. Speech recognition listens for one language at a time: listening
+// for "any language" heard Korean and Japanese as Persian or Indonesian.
+function renderSpeakBtn() {
+  const lang = speakLang();
+  $("#speak-flag").textContent = FLAG[lang];
+  $("#speak-label").textContent = T.langNames[lang];
+  $("#speak-btn").title = T.speakLang;
+  $("#speak-btn").classList.toggle("other", lang !== state.me?.lang);
+}
+$("#speak-btn").addEventListener("click", () => {
+  const lang = speakLang() === "ko" ? "ja" : "ko";
+  state.speakLang = lang;
+  save("speakLang", lang);
+  renderSpeakBtn();
+  toast(T.speakSwitched(T.langNames[lang]), 2000);
+  if (serverStt?.running) serverStt.setLang(lang);
+  else if (recognizer) {
+    recognizer.stop();
+    recognizer.lang = SPEECH_LANG[lang];
+    if (state.mic && !$("#stage").hidden) recognizer.start();
+  }
+});
 
 $("#mic-btn").addEventListener("click", () => {
   state.mic = !state.mic;

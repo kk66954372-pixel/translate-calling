@@ -362,3 +362,6 @@ body.room-open { overflow: hidden; overscroll-behavior: none; }
 .room-bar .partner-text .status { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 480px) { .room-bar .lang-badge { display: none; } }
 .room-row { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+
+/* Speaking-language switch in the call controls; highlighted while speaking the other language */
+.ctl.speak.other { background: rgba(76, 125, 255, 0.35); box-shadow: inset 0 0 0 2px #7fa2ff; }

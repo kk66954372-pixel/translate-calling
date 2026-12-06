@@ -655,30 +655,46 @@ io.on("connection", (socket) => {
   socket.on("speech:final", safe(({ roomId, text } = {}) => postMessage(uid(), roomId, text, "caption")));
 
   let stt = null;
+  let sttRoom = null;
   const stopStt = () => {
     stt?.close();
     stt = null;
   };
+  // The language this person is speaking right now (their own by default; they can switch in the call).
+  const sttOpen = (me, room, lang) =>
+    openStream({
+      lang,
+      onInterim: (text) => {
+        socket.emit("stt:interim", { text });
+        speechInterim(me, room.id, text).catch(() => {});
+      },
+      onFinal: (text) => postMessage(me, room.id, text, "caption").catch((e) => console.error("[stt] caption failed:", e.message)),
+      onError: (error) => {
+        stt = null;
+        socket.emit("stt:error", { error });
+      },
+    });
+  const speakLang = (me, lang) => (LANGS[lang] ? lang : profiles.get(me).lang);
   socket.on(
     "stt:start",
-    safe(async ({ roomId } = {}, ack) => {
+    safe(async ({ roomId, lang } = {}, ack) => {
       const me = uid();
       const room = await memberRoom(me, roomId);
       if (!room || !partnerIdOf(room, me)) return ack?.({ ok: false, error: "no_room" });
       stopStt();
-      stt = openStream({
-        lang: profiles.get(me).lang,
-        onInterim: (text) => {
-          socket.emit("stt:interim", { text });
-          speechInterim(me, room.id, text).catch(() => {});
-        },
-        onFinal: (text) => postMessage(me, room.id, text, "caption").catch((e) => console.error("[stt] caption failed:", e.message)),
-        onError: (error) => {
-          stt = null;
-          socket.emit("stt:error", { error });
-        },
-      });
+      sttRoom = room;
+      stt = sttOpen(me, room, speakLang(me, lang));
       ack?.(stt ? { ok: true } : { ok: false, error: "unavailable" });
+    }),
+  );
+  // Switched the speaking language mid-call: a new stream in that language (the audio keeps flowing).
+  socket.on(
+    "stt:lang",
+    safe(async ({ lang } = {}) => {
+      const me = uid();
+      if (!stt || !sttRoom || !me) return;
+      stopStt();
+      stt = sttOpen(me, sttRoom, speakLang(me, lang));
     }),
   );
   socket.on("stt:audio", (chunk) => {
