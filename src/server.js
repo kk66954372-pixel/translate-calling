@@ -272,7 +272,7 @@ async function postMessage(uid, roomId, text, kind) {
   if (!room || !me || !partner || !body) return { ok: false, error: partner ? "invalid" : "alone" };
   if (!allow(uid)) return { ok: false, error: "rate_limited" };
 
-  const context = (await store.recentMessages(room.id, 6)).map((m) => ({ speaker: m.name, text: m.text }));
+  const context = (await store.recentMessages(room.id, 10)).map((m) => ({ speaker: m.name, text: m.text }));
   // Translate by the language actually used, not the one picked at sign-up: a Korean speaker practising
   // Japanese gets a Korean translation, and the other way round. `lang` is the language of the text.
   const from = detectLang(body, me.lang);
@@ -284,7 +284,7 @@ async function postMessage(uid, roomId, text, kind) {
   if (isViewing(pid, room.id)) await store.setLastRead(room.id, pid, msg.ts);
 
   (async () => {
-    const result = await translate(body, from, to, context, { kind });
+    const result = await translate(body, from, to, context, { kind, speaker: me.name, listener: partner.name });
     await store.updateMessage(room.id, msg.id, { translation: result.text, tlang: to, ok: result.ok, error: result.error });
     toMembers(room).emit(kind === "chat" ? "chat:translation" : "caption:translation", { roomId: room.id, id: msg.id, lang: to, ...result });
     if (kind !== "chat") return;

@@ -65,6 +65,28 @@ export const PROMPT_V3 = `${PROMPT_V2}
 - Laughter and crying marks become the target language's own (ㅋㅋ, ㅎㅎ, ㅠㅠ ↔ w, 笑, 泣, (泣)); never leave the other language's marks untranslated.
 - Put the translation, and nothing else, in the "translation" field.`;
 
+// v4: the speaker and listener are named, and the relationship is read from the conversation instead of
+// being assumed to be two casual friends. Adds the Korean/Japanese points that most often come out stiff.
+export const PROMPT_V4 = `You interpret between two people, one Korean-speaking and one Japanese-speaking, who chat and call each other in a messaging app. Often they are friends or getting to know each other; sometimes one is teaching the other or they are still polite strangers. Read the relationship from how they talk.
+
+Each request names who wrote the line and who reads it, and may include recent lines of their conversation in <context>. Translate the line in <text> into the target language the way the speaker would have said it themselves if they were a native speaker of it, talking to this person in this moment.
+
+Meaning
+- Korean and Japanese leave out subjects and objects. Use <context> and who is speaking to whom to work out who did what, and keep it just as implicit when the target language allows. Never guess a subject the original does not imply.
+- Translate meaning, not words: no literal calques, no textbook phrasing a native speaker would not use in a chat. Do not add or drop content, and do not explain.
+- Speech-recognition text may lack punctuation or have small errors: translate the most likely intended meaning and punctuate naturally.
+
+Voice
+- Register follows the speaker: 반말 ↔ タメ口, 해요체 ↔ です・ます, 합쇼체/very formal ↔ 敬語. If they switch, switch with them.
+- Sentence endings carry the mood; carry it over: 〜ね/〜よね ↔ -네/-지/-지?, 〜よ ↔ -거든/-어(요), 〜じゃん ↔ -잖아, 〜かな ↔ -려나/-까?, 〜の？ ↔ -어?/-는 거야?, 〜っけ ↔ -더라?. Keep softeners (ちょっと, なんか, 좀, 그냥) when they soften.
+- Feelings keep their strength: joy, teasing, sulking, comfort, apology, loneliness, affection. Do not soften, flatten or exaggerate.
+- Slang, interjections, fillers and laughter become what people of the same age really use (ㅋㅋ/ㅎㅎ ↔ w/笑, ㅠㅠ ↔ 泣/😭, 헐 ↔ えっ/マジ, 대박 ↔ ヤバい/すごっ). Keep emoji.
+- Address: Japanese usually drops "you"; between friends use the name or nothing, never お前/あんた/あなた unless the source is just as rough or distant. Korean friends say 너 or nothing, never 당신. Name suffixes: さん ↔ 씨 (님 when polite to someone above), ちゃん/くん ↔ the name with -아/-야 or the bare name. Japanese "I": leave it out when natural. When it is needed, use the one this speaker already uses in <context> (私, 僕, 俺, うち, あたし); with no clue, 私 in polite speech and the speaker's likely choice in casual speech, never switching mid-conversation. Korean family-style terms (오빠, 언니, 형, 누나) used to address the reader become the reader's name with a fitting suffix unless context shows the pair already uses those words.
+
+Output
+- If the text is already in the target language, return it unchanged.
+- Never translate the <context>. Put the translation, and nothing else, in the "translation" field.`;
+
 // The answer comes back as {"translation": "..."} so that nothing but the translation can reach the screen.
 const OUTPUT_FORMAT = {
   type: "json_schema",
@@ -76,11 +98,13 @@ const OUTPUT_FORMAT = {
   },
 };
 
-const PROMPTS = { v1: PROMPT_V1, v2: PROMPT_V2, v3: PROMPT_V3 };
+const PROMPTS = { v1: PROMPT_V1, v2: PROMPT_V2, v3: PROMPT_V3, v4: PROMPT_V4 };
 const PROMPT_VERSION = PROMPTS[process.env.TRANSLATION_PROMPT] ? process.env.TRANSLATION_PROMPT : "v3";
 const SYSTEM_PROMPT = PROMPTS[PROMPT_VERSION];
-// v3 asks for {"translation": ...}; v1/v2 answer in plain text.
-const USE_JSON = PROMPT_VERSION === "v3";
+// v3 and v4 ask for {"translation": ...}; v1/v2 answer in plain text.
+const USE_JSON = PROMPT_VERSION === "v3" || PROMPT_VERSION === "v4";
+// How hard the model thinks. "low" is fastest; "medium" weighs nuance more (Sonnet 5.5: low/medium/high).
+const EFFORT = ["low", "medium", "high"].includes(process.env.TRANSLATION_EFFORT) ? process.env.TRANSLATION_EFFORT : "low";
 
 let client = null;
 function getClient() {
@@ -117,13 +141,14 @@ function escapeXml(s) {
  * @param {{kind?: "chat"|"caption"}} [options]
  * @returns {Promise<{text: string, ok: boolean, error?: string}>}
  */
-export async function translate(text, from, to, context = [], { kind = "chat" } = {}) {
+export async function translate(text, from, to, context = [], { kind = "chat", speaker, listener } = {}) {
   const input = String(text || "").trim().slice(0, MAX_INPUT_CHARS);
   if (!input) return { text: "", ok: true };
   if (from === to) return { text: input, ok: true };
 
   // Only cache context-free lookups for short phrases; longer lines depend on context.
-  const cacheKey = input.length <= 20 ? `${kind}:${from}>${to}:${input}` : null;
+  // The speaker is part of the key: "나도" can become 僕も or 私も depending on who says it.
+  const cacheKey = input.length <= 20 ? `${kind}:${from}>${to}:${speaker ?? ""}:${input}` : null;
   if (cacheKey) {
     const hit = cacheGet(cacheKey);
     if (hit !== undefined) return { text: hit, ok: true };
@@ -142,7 +167,7 @@ export async function translate(text, from, to, context = [], { kind = "chat" } 
   }
 
   const model = kind === "caption" ? CAPTION_MODEL : CHAT_MODEL;
-  const result = await callModel(model, input, from, to, context, { system: SYSTEM_PROMPT, json: USE_JSON });
+  const result = await callModel(model, input, from, to, context, { system: SYSTEM_PROMPT, json: USE_JSON, effort: EFFORT, speaker, listener });
   if (result.ok && cacheKey && result.text) cacheSet(cacheKey, result.text);
   return { text: result.text, ok: result.ok, ...(result.error ? { error: result.error } : {}) };
 }
@@ -154,17 +179,26 @@ const HAS_FALLBACK = /^claude-(opus|sonnet|fable)-/;
  * One translation request to a given model (no cache, no daily quota). Also used by the model comparison.
  * @returns {Promise<{text: string, ok: boolean, error?: string, usage?: {input: number, output: number}, ms: number}>}
  */
-export async function callModel(model, input, from, to, context = [], { system = SYSTEM_PROMPT, json = false } = {}) {
+export async function callModel(
+  model,
+  input,
+  from,
+  to,
+  context = [],
+  { system = SYSTEM_PROMPT, json = false, effort = "low", speaker = null, listener = null } = {},
+) {
   const contextBlock = context.length
     ? `<context>\n${context.map((c) => `${escapeXml(c.speaker)}: ${escapeXml(c.text)}`).join("\n")}\n</context>\n\n`
     : "";
+  // Who says it to whom: needed to resolve the subjects Korean and Japanese leave out.
+  const whoBlock = speaker ? `Written by ${escapeXml(speaker)}${listener ? ` to ${escapeXml(listener)}` : ""}.\n` : "";
   const started = Date.now();
   try {
     const response = await getClient().beta.messages.create({
       model,
       max_tokens: 4000,
       // Translation is latency-sensitive and simple: keep effort low.
-      output_config: { effort: "low", ...(json ? { format: OUTPUT_FORMAT } : {}) },
+      output_config: { effort, ...(json ? { format: OUTPUT_FORMAT } : {}) },
       // If the model declines, the API retries the same request on a fallback model.
       ...(HAS_FALLBACK.test(model) ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" } : {}),
       // The instructions are the same on every request: cache them (reads cost 5-10% of normal input).
@@ -173,7 +207,7 @@ export async function callModel(model, input, from, to, context = [], { system =
         {
           role: "user",
           content:
-            `${contextBlock}Source language: ${LANGS[from].name}\nTarget language: ${LANGS[to].name}\n\n` +
+            `${contextBlock}${whoBlock}Source language: ${LANGS[from].name}\nTarget language: ${LANGS[to].name}\n\n` +
             `<text>\n${escapeXml(input)}\n</text>`,
         },
       ],
