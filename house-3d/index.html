@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>우리 집 새 배치 3D</title>
-<meta name="claude:search" content="우리 집 전체를 3D로 돌려 보며 지금 모습과 새 배치를 비교하는 인테리어 페이지. 큰 거실, 마당, 침실, 주방, 옷방 등 방별 가구 배치, 옮길 것, 살 것과 예산. 3D house floor plan, interior redesign, before and after, dollhouse view.">
+<meta name="claude:search" content="우리 집 전체를 3D로 돌려 보며 지금 모습과 새 배치를 비교하는 인테리어 페이지. 노래방 라운지, 마당, 침실, 주방, 식당 등 방별 가구 배치, 옮길 것, 살 것과 예산. 3D house floor plan, interior redesign, before and after, dollhouse view.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap">
 <style>
 :root{--bg:#21463c;--ink:#f0f5ee;--ac:#f3b53c;--deep:#18332c}
@@ -27,7 +27,7 @@ button[aria-pressed=true]{background:var(--ink);color:var(--bg)}.big button[aria
 :focus-visible{outline:3px solid var(--ac);outline-offset:-3px}
 #picker{grid-column:1;grid-row:3;display:flex;gap:4px;overflow-x:auto;padding:6px 20px 14px;position:relative;scrollbar-width:thin;scrollbar-color:var(--ink) transparent}
 #picker a{flex:none;color:inherit;text-decoration:none;font-size:15px;line-height:1;padding:15px 12px;border-radius:9px}
-#picker a:hover{background:var(--deep)}#picker [aria-current]{background:var(--ink);color:var(--bg);font-weight:700}
+#picker a:hover{background:var(--deep)}#picker a[aria-current]{background:var(--ink);color:var(--bg);font-weight:700}
 #info{grid-column:2;grid-row:1/4;overflow-y:auto;padding:24px 28px 32px;background:var(--ink);color:#18332c;scrollbar-width:thin}
 h2{font-size:34px;line-height:1.1;margin:0 0 10px}h3{font-size:17px;margin:22px 0 4px}
 #info p{margin:0}.lead{font-size:17px}ul,ol{margin:0;padding-left:1.15em}li{margin:4px 0}
@@ -37,9 +37,10 @@ h2{font-size:34px;line-height:1.1;margin:0 0 10px}h3{font-size:17px;margin:22px 
 @media(max-width:980px){html,body{height:auto}main{display:block}header{padding:14px 16px 8px}#stage{height:min(64vh,112vw)}#picker{padding-inline:12px}#info{padding:26px 16px 40px;overflow:visible}h2{font-size:30px}}
 @media(max-width:480px){button{padding:0 11px}h1{font-size:23px}#labels>*,#labels a{font-size:12px;padding:3px 5px}#labels small{display:none}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+  h2 small { font-size: .55em; font-weight: 500; opacity: .7; white-space: nowrap; }
 </style></head><body>
 <main>
-<header><h1>우리 집 새 배치</h1><div class="ctl"><div class="big" role="group" aria-label="배치"><button id="now" aria-pressed="false">지금</button><button id="next" aria-pressed="true">새 배치</button></div><div role="group" aria-label="시점"><button id="v-all" aria-pressed="true">비스듬히</button><button id="v-plan" aria-pressed="false">위에서</button><button id="v-walk" aria-pressed="false">방 안에서</button></div><div role="group" aria-label="시간"><button id="day" aria-pressed="true">낮</button><button id="night" aria-pressed="false">밤</button></div></div></header>
+<header><h1>우리 집 새 배치</h1><div class="ctl"><div class="big" role="group" aria-label="배치"><button id="now" aria-pressed="false">지금</button><button id="next" aria-pressed="false">무난한 안</button><button id="bold" aria-pressed="true">과감한 안</button></div><div role="group" aria-label="시점"><button id="v-all" aria-pressed="true">비스듬히</button><button id="v-plan" aria-pressed="false">위에서</button><button id="v-walk" aria-pressed="false">방 안에서</button></div><div role="group" aria-label="시간"><button id="day" aria-pressed="true">낮</button><button id="night" aria-pressed="false">밤</button></div></div></header>
 <section id="stage" aria-label="집 3D"><canvas id="c"></canvas><div id="labels"></div><p id="wait">집을 짓는 중이에요</p><p id="hint"><span></span></p></section>
 <nav id="picker" aria-label="방 고르기"></nav>
 <aside id="info"></aside>

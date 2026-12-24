@@ -11,7 +11,7 @@ const SILL = { o2: [.95, 1.98], o3: [.98, 1.84], o7: [.95, 1.9], o9: [.72, 1.85]
 
 export class House extends Kit {
   // furniture is placed relative to the current room: t runs along the wall from its left/top end
-  in(id, f) { this.r = roomOf(id); const g = this.g; this.g = 'f|' + id; f(this); this.g = g; }
+  in(id, f) { if (this.only && !this.only.includes(id)) return; this.r = roomOf(id); const g = this.g; this.g = 'f|' + id; f(this); this.g = g; }
   spot(wall, t, gap) { const r = this.r; return { N: [r.x + t, r.y + gap, 0], S: [r.x + t, r.y + r.d - gap, PI], E: [r.x + r.w - gap, r.y + t, -PI / 2], W: [r.x + gap, r.y + t, PI / 2] }[wall]; }
   put(wall, t, w, d, name, f, gap = .015) {
     const [x, z, r] = this.spot(wall, t, gap + TH);
@@ -66,7 +66,7 @@ export function buildShell(k, fin) {
   // floors, ceilings and the ground
   k.on('w', () => { for (const r of plan.rooms) { const F = fin(r.id), lift = r.id === 'entry' ? .012 : 0; k.box(r.w, .1, r.d, F.floor, r.x + r.w / 2, -.1 + lift, r.y + r.d / 2, { r: 0 }); }
     const w = BOX.x1 - BOX.x0, d = BOX.z1 - BOX.z0, cx = (BOX.x0 + BOX.x1) / 2; k.box(w + .16, .12, d + .16, M.paint('#59645d'), cx, -.22, BOX.z0 + d / 2, { r: 0 });
-    k.box(w + 1.5, .08, d + 2.9, fin.grass, cx, -.24, BOX.z0 + d / 2 + .75, { r: .03 }); });
+    k.box(w + 1.5, .08, d + 2.9, fin.grass, cx, -.24, BOX.z0 + d / 2 + .75, { r: 0 }); });
   k.on('C', () => { for (const r of plan.rooms) { if (r.id === 'entry' || r.id === 'yard') continue; const F = fin(r.id); k.box(r.w, .03, r.d, F.ceil, r.x + r.w / 2, H, r.y + r.d / 2, { r: 0 }); }
     const y = roomOf('yard'), st = M.paint('#7d8c95', { roughness: .5, metalness: .3 }); for (let i = 0; i <= 6; i++) k.box(y.w, .1, .06, st, y.x + y.w / 2, H, y.y + .1 + i * (y.d - .2) / 6); k.pic(y.w, y.d, M.sheer('#cfdde2', .75), y.x + y.w / 2, H + .12, y.y + y.d / 2, PI / 2); });
   return segs;
