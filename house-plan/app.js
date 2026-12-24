@@ -18,6 +18,7 @@ const say = t => $('save').textContent = t;
 function touch(done = false) { S.ts = Date.now(); S.done = done; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} clearTimeout(wait); wait = setTimeout(push, 700); buttons(); }
 async function push() {
   clearTimeout(wait);
+  if (!dbOK && db) try { const x = await db.doc('plans/current').get(); if (!x.exists || (x.data().ts || 0) <= S.ts) dbOK = true; } catch {} // a slow first answer must not switch saving off for the whole visit
   if (!dbOK) { say('이 기기에만 임시 저장됐어요. “글자로 복사”를 눌러 채팅에 붙여 넣어 주세요.'); return false; }
   if (saving) { again = true; return false; }
   saving = true; let ok = true;
