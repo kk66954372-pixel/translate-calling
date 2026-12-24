@@ -28,19 +28,21 @@ async function push() {
 }
 async function load() {
   let local = null; try { local = JSON.parse(localStorage.getItem(KEY)); } catch {}
-  if (local?.rooms) { S = local; }
+  // a plan saved from an older first guess is set aside; the written answers move over
+  let old = null; const fresh = d => { if ((d.v || 1) >= START_PLAN.v) return d; old = d; const n = clone(START_PLAN); n.info = { ...n.info, ...d.info }; return n; };
+  if (local?.rooms) S = fresh(local);
   redraw();
   say('저장된 평면을 확인하는 중이에요.');
   try {
     db = await window.claude?.use?.('db');
     if (db) {
       const s = await Promise.race([db.doc('plans/current').get(), new Promise((_, no) => setTimeout(no, 10000))]);
-      if (s.exists) { const d = clone(s.data()); if (d.rooms && d.ts > S.ts) { S = d; past = []; next = []; } dbOK = true; }
+      if (s.exists) { const d = clone(s.data()); if (d.rooms && (d.v || 1) < START_PLAN.v) { S.info = { ...S.info, ...fresh(d).info }; await db.doc('plans/before').set(d); } else if (d.rooms && d.ts > S.ts) { S = d; past = []; next = []; } dbOK = true; }
       else dbOK = !s.metadata?.fromCache;
     }
   } catch {}
   if (!get(sel)) sel = null; redraw();
-  if (dbOK && S.ts) push(); else say(dbOK ? '고치면 자동으로 저장돼요.' : '여기서는 저장이 안 돼요. 고친 뒤 “글자로 복사”를 눌러 채팅에 붙여 넣어 주세요.');
+  if (dbOK && S.ts) push(); else say(old ? '새 사진으로 다시 짠 평면이에요. 고치면 자동으로 저장돼요.' : dbOK ? '고치면 자동으로 저장돼요.' : '여기서는 저장이 안 돼요. 고친 뒤 “글자로 복사”를 눌러 채팅에 붙여 넣어 주세요.');
 }
 function tidy() {
   for (const o of S.ops) { const L = lenOf(room(o.r), o.side); o.len = r2(clamp(o.len, .3, L)); o.p = r2(clamp(o.p, 0, L - o.len)); }
@@ -60,10 +62,10 @@ function draw() {
   if (!V) return fit();
   view(); svg.replaceChildren();
   const T = Math.max(.12, 3 * u), on = (k, o) => sel?.k === k && sel.id === o.id, hit = (e, k, o) => { e.dataset.k = k; e.dataset.id = o.id; return e; };
-  const order = [...S.rooms].sort((a, b) => on('room', a) - on('room', b));
+  const order = [...S.rooms].sort((a, b) => b.w * b.d - a.w * a.d), top = [...order].sort((a, b) => on('room', a) - on('room', b)); // small rooms stay on top of big ones
   for (const r of order) hit(el('rect', { x: r.x, y: r.y, width: r.w, height: r.d, fill: `var(--${r.st === 'ok' ? 'card' : r.st})`, 'fill-opacity': .92 }), 'room', r).style.cursor = 'move';
   for (const i of S.items) { const r = room(i.r), s = on('item', i); const e = hit(el('rect', { x: r.x + i.x, y: r.y + i.y, width: i.w, height: i.d, fill: 'var(--card)', 'fill-opacity': .7, stroke: s ? 'var(--sel)' : 'var(--it)', 'stroke-width': (s ? 3 : 1.2) * u }), 'item', i); e.style.cursor = 'move'; }
-  for (const r of order) el('rect', { x: r.x, y: r.y, width: r.w, height: r.d, fill: 'none', stroke: on('room', r) ? 'var(--sel)' : 'var(--ink)', 'stroke-width': T, 'pointer-events': 'none', ...(r.st === 'unk' ? { 'stroke-dasharray': `${.3} ${.12}` } : {}) });
+  for (const r of top) el('rect', { x: r.x, y: r.y, width: r.w, height: r.d, fill: 'none', stroke: on('room', r) ? 'var(--sel)' : 'var(--ink)', 'stroke-width': T, 'pointer-events': 'none', ...(r.st === 'unk' ? { 'stroke-dasharray': `${.3} ${.12}` } : {}) });
   for (const o of S.ops) {
     const g = seg(o), s = on('op', o), c = s ? 'var(--sel)' : 'var(--ink)', L = (a, b, c2, d, w) => el('line', { x1: a, y1: b, x2: c2, y2: d, stroke: c, 'stroke-width': w * u, 'pointer-events': 'none' }), q = T / 2;
     el('line', { x1: g.x, y1: g.y, x2: g.x2, y2: g.y2, stroke: 'var(--card)', 'stroke-width': T * 1.15, 'pointer-events': 'none' });
@@ -82,7 +84,8 @@ function draw() {
       for (const i of S.items) if (i.r === r.id) { const ox = Math.min(x + w / 2, r.x + i.x + i.w) - Math.max(x - w / 2, r.x + i.x), oy = Math.min(y + h / 2, r.y + i.y + i.d) - Math.max(y - h / 2, r.y + i.y); if (ox > 0 && oy > 0) c += ox * oy * 4; }
       if (!best || c < best.c) best = { c, x, y }; }
     placed.push([best.x - w / 2, best.y - h / 2, best.x + w / 2, best.y + h / 2]);
-    txt(r.name, best.x, best.y - 8 * u, 15, svg, 600); txt(`${r.w} × ${r.d}m`, best.x, best.y + 9 * u, 12);
+    const size = `${r.w} × ${r.d}m`, small = r.w < size.length * 6.4 * u;
+    txt(r.name, best.x, best.y - (small ? 0 : 8 * u), clamp((r.w - .2) / u / r.name.length, 10.5, 15), svg, 600); if (!small) txt(size, best.x, best.y + 9 * u, 12);
   }
   for (const i of S.items) { const r = room(i.r), x = r.x + i.x + i.w / 2, y = r.y + i.y + i.d / 2, w = i.name.length * 12 * u, up = i.d > i.w && w > i.w && w < i.d, fits = up ? 14 * u < i.w : w < i.w && 13 * u < i.d; const a = up ? 7 * u : w / 2, b = up ? w / 2 : 7 * u; if ((!fits && !on('item', i)) || (placed.some(p => x + a > p[0] && x - a < p[2] && y + b > p[1] && y - b < p[3]) && !on('item', i))) continue; const t = txt(i.name, x, y, 12, svg, 400); if (up) t.setAttribute('transform', `rotate(90 ${x} ${y})`); }
   const o = get(sel); if (o && sel.k !== 'op') { const b = sel.k === 'room' ? o : { x: room(o.r).x + o.x, y: room(o.r).y + o.y, w: o.w, d: o.d };

@@ -32,8 +32,8 @@ svg text{fill:var(--ink);text-anchor:middle;dominant-baseline:central;pointer-ev
 @media(max-width:560px){#more{grid-template-columns:minmax(0,1fr)}}
 </style></head><body>
 <header><h1>우리 집 평면도</h1>
-<p>사진을 보고 짐작한 첫 평면이에요. 방을 끌어서 옮기고, 눌러서 크기를 고쳐 주세요. 틀린 곳을 다 고치면 맨 아래 노란 버튼을 누르고 채팅에 “다 고쳤어”라고 적어 주세요.</p>
-<div class="key"><span><i style="background:var(--card)"></i>확인됨</span><span><i style="background:var(--guess)"></i>짐작</span><span><i style="background:var(--unk);border-style:dashed"></i>위치 모름</span></div></header>
+<p>마당과 집 앞 사진까지 보고 다시 짠 평면이에요. 방을 끌어서 옮기고, 눌러서 크기를 고쳐 주세요. 틀린 곳을 다 고치면 맨 아래 노란 버튼을 누르고 채팅에 “다 고쳤어”라고 적어 주세요.</p>
+<div class="key"><span><i style="background:var(--card)"></i>위치 확인됨</span><span><i style="background:var(--guess)"></i>짐작</span><span><i style="background:var(--unk);border-style:dashed"></i>위치 모름</span></div></header>
 <main><section id="stage" aria-label="평면도">
 <div class="bar"><button id="undo">되돌리기</button><button id="redo">다시 하기</button><button id="zin" aria-label="확대">＋</button><button id="zout" aria-label="축소">－</button><button id="fit">전체 보기</button><button id="add">방 추가</button></div>
 <svg id="svg" role="group" aria-label="집 평면도. 방을 끌어서 옮길 수 있습니다"></svg></section>
