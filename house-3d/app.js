@@ -8,13 +8,13 @@ import { info, intro } from './info.js';
 const $ = s => document.querySelector(s), stage = $('#stage'), canvas = $('#c'), V = (...a) => new T.Vector3(...a), li = a => a.map(t => `<li>${t}</li>`).join('');
 const ORDER = ['hall', 'yard', 'my', 'map', 'tv', 'kit', 'dress', 'maru', 'in', 'entry', 'bath'], sum = b => b.reduce((a, x) => a + x[1], 0);
 // where a person stands (x, y in the room) and what they look at
-const EYE = { hall: [1.85, 4.75, 1.8, .5], yard: [.8, 8.2, 2.2, 1], my: [1.2, 2.75, 2.2, .3], map: [.8, 2.8, 1.7, .3], tv: [.95, 1.3, 1.75, 3.4], kit: [2.62, 1.5, .2, .85], dress: [1.45, 2.85, 1.7, .2], maru: [.6, .35, .6, 1.9], in: [1.5, .3, .1, 1.6], entry: [.95, .85, .1, .3], bath: [1.2, .2, .7, 2.6] };
+const EYE = { hall: [1.85, 4.75, 1.8, .5], yard: [.8, 8.2, 2.2, 1], my: [1.2, 2.75, 2.2, .3], map: [.8, 2.8, 1.7, .3], tv: [.75, 3, 2.1, .6], kit: [2.62, 1.5, .2, .85], dress: [1.45, 2.85, 1.7, .2], maru: [.6, .35, .6, 1.9], in: [1.5, .3, .1, 1.6], entry: [.95, .85, .1, .3], bath: [2.6, 1.15, .3, 1.55] };
 let state = 'next', view = 'all', night = false, focus = null;
 
 /* ---------- words ---------- */
 function panel() {
   const all = ORDER.reduce((a, id) => a + sum(info[id].buy), 0);
-  if (!focus) $('#info').innerHTML = `<h2>${intro.name}</h2><p class="lead">${intro.line}</p><h3>크게 바뀌는 다섯 가지</h3><ul>${li(intro.points)}</ul>
+  if (!focus) $('#info').innerHTML = `<h2>${intro.name}</h2><p class="lead">${intro.line}</p><h3>크게 바뀌는 여섯 가지</h3><ul>${li(intro.points)}</ul>
     <h3>이 순서로 하면 쉬워요</h3><ol>${intro.steps.map(([a, b]) => `<li><b>${a}</b><br>${b}</li>`).join('')}</ol>
     <h3>다 바꾸면 약 ${all}만 원</h3><div class="buy">${ORDER.filter(id => sum(info[id].buy)).map(id => [id, sum(info[id].buy)]).sort((a, b) => b[1] - a[1]).map(([id, p], _, l) => `<a href="#${id}"><span>${roomOf(id).name}</span><b>${p}만</b><i style="width:${p / l[0][1] * 100}%"></i></a>`).join('')}</div><p class="note">중저가와 중고 기준으로 어림한 값이에요. 철거, 전기, 도배 인건비는 넣지 않았어요.</p>
     <h3>아직 확인이 필요해요</h3><ul>${li(intro.check)}</ul>`;
@@ -73,8 +73,9 @@ if (gl) {
     if (view === 'walk') { const r = roomOf(focus), [x, z, tx, tz] = EYE[focus], e = V(r.x + x, 1.55, r.y + z), t = V(r.x + tx, 1, r.y + tz); cam.fov = cam.aspect > 1 ? 68 : 84; ctl.target.copy(e).add(t.sub(e).normalize().multiplyScalar(.02)); cam.position.copy(e); ctl.minDistance = 0; ctl.maxDistance = 1; ctl.enableZoom = false; ctl.rotateSpeed = -.45; ctl.maxPolarAngle = 2.4; }
     else { const top = view === 'plan', tall = top ? 0 : focus ? H : 1.6, e = top ? Math.PI / 2 - .001 : focus ? .85 : 1.0, a = top ? 0 : focus ? .28 : .3; cam.fov = top ? 9 : 30; const D = V(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)), c = V(cx, tall * .4, cz), pad = top ? .35 : .1, pts = []; for (const x of [b.x0 - pad, b.x1 + pad]) for (const y of [0, tall]) for (const z of [b.z0 - pad, b.z1 + pad]) pts.push(V(x, y, z));
       let lo = 3, hi = 160; cam.updateProjectionMatrix(); for (let i = 0; i < 22; i++) { const m = (lo + hi) / 2; cam.position.copy(c).addScaledVector(D, m); cam.lookAt(c); cam.updateMatrixWorld(); pts.every(q => { const s = q.clone().project(cam); return Math.abs(s.x) < .97 && s.y < .95 && s.y > -.88; }) ? hi = m : lo = m; }
-      cam.position.copy(c).addScaledVector(D, hi); ctl.target.copy(c); ctl.minDistance = 2; ctl.maxDistance = hi * 1.4; if (top) ctl.enableRotate = false; }
-    cam.updateProjectionMatrix(); ctl.update(); show(); mood(); labels(); }
+      cam.position.copy(c).addScaledVector(D, hi); ctl.target.copy(c); ctl.minDistance = top ? hi * .2 : 2; ctl.maxDistance = hi * 1.4; if (top) ctl.enableRotate = false; }
+    near(); ctl.update(); show(); mood(); labels(); }
+  const near = () => { cam.near = view === 'walk' ? .05 : cam.position.distanceTo(ctl.target) * .15; cam.updateProjectionMatrix(); }; // keeps thin rugs from flickering when seen from afar
 
   /* ---------- names over the picture ---------- */
   const tags = $('#labels');
@@ -89,7 +90,7 @@ if (gl) {
   for (const v of ['all', 'walk', 'plan']) $('#v-' + v).onclick = () => { if (v === 'walk' && !focus) focus = 'hall', panel(), history.replaceState(null, '', '#hall'); go(() => view = v); };
   $('#day').onclick = () => { night = false; press(); mood(); }; $('#night').onclick = () => { night = true; press(); mood(); };
   addEventListener('hashchange', () => { read(); panel(); go(() => {}); });
-  ctl.addEventListener('change', () => { show(); follow(); reset(); });
+  ctl.addEventListener('change', () => { near(); show(); follow(); reset(); });
   canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); $('#wait').hidden = false; $('#wait').textContent = '3D가 멈췄어요. 페이지를 새로 고쳐 주세요.'; });
   const loop = t => { ctl.update(); if (n === 0 || (n < MAX && t - last > 160)) { const a = performance.now(); frame(); slow = slow * .8 + (performance.now() - a) * .2; MAX = slow > 45 ? 10 : 32; } };
   setTimeout(() => { build(state); new ResizeObserver(size).observe(stage); size(); stage.classList.add('on'); $('#wait').hidden = true; gl.setAnimationLoop(loop); }, 30);
