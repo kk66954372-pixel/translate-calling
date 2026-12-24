@@ -48,7 +48,7 @@ const draw = {
 };
 export function makeMats(aniso) {
   const cache = new Map(), tex = [];
-  const reg = (key, f) => { if (!cache.has(key)) cache.set(key, f()); return cache.get(key); };
+  const reg = (key, f) => { if (!cache.has(key)) { const m = f(); m.name = key; cache.set(key, m); } return cache.get(key); };
   const toTex = (c, rep) => { const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = aniso; if (rep) { t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(1 / rep, 1 / rep); } tex.push(t); return t; };
   const M = {
     paint: (c, o = {}) => reg('p' + c + JSON.stringify(o), () => new T.MeshStandardMaterial({ color: c, roughness: .65, ...o })),

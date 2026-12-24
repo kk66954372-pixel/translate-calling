@@ -2,7 +2,8 @@ import * as T from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { makeMats, reseed } from 'room/materials.js';
-import { House, buildShell, plan, roomOf, BOX, H, CUT } from './shell.js';
+import { House, buildShell, plan, roomOf, BOX, H, CUT, usePlan } from './shell.js';
+import { fresh, freshPlan, freshFinishes } from './fresh.js';
 import { now, next, bold, finishes } from './furnish.js';
 import { info, intro, boldInfo, boldIntro, boldNames } from './info.js';
 const $ = s => document.querySelector(s), stage = $('#stage'), canvas = $('#c'), V = (...a) => new T.Vector3(...a), li = a => a.map(t => `<li>${t}</li>`).join('');
@@ -42,7 +43,7 @@ if (gl) {
   const scene = new T.Scene(), cam = new T.PerspectiveCamera(30, 1, .05, 240), ctl = new OrbitControls(cam, canvas); ctl.enableDamping = true; ctl.dampingFactor = .12; ctl.enablePan = false;
   scene.environment = new T.PMREMGenerator(gl).fromScene(new RoomEnvironment(), .04).texture;
   const M = makeMats(Math.min(8, gl.capabilities.getMaxAnisotropy())), built = {}, small = Math.min(screen.width, screen.height) < 700, SM = small ? 1024 : 2048;
-  function build(s) { if (built[s]) return built[s]; reseed(s === 'now' ? 71 : 1973); const k = new House(M), segs = buildShell(k, finishes(M, s)); ({ now, next, bold })[s](k); const g = k.build(); for (const n in g) { g[n].visible = false; scene.add(g[n]); } return built[s] = { segs, g, items: k.items, lights: k.lights }; }
+  function build(s) { if (built[s]) return built[s]; reseed(s === 'now' ? 71 : 1973); usePlan(s === 'fresh' && freshPlan); const k = new House(M), segs = buildShell(k, (s === 'fresh' ? freshFinishes : finishes)(M, s)); ({ now, next, bold, fresh })[s](k); const g = k.build(); for (const n in g) { g[n].visible = false; scene.add(g[n]); } return built[s] = { segs, g, items: k.items, lights: k.lights }; }
 
   /* ---------- light ---------- */
   const dir = (n, sm) => { const l = new T.DirectionalLight('#fff', 1); l.castShadow = true; l.shadow.mapSize.set(sm, sm); l.shadow.camera.near = 1; l.shadow.camera.far = 40; l.shadow.bias = -.0006; l.shadow.normalBias = .02; l.shadow.radius = 2.5; scene.add(l, l.target); return l; };
