@@ -41,7 +41,7 @@ const ROOMS = [
 // the two plans: rooms that differ, what gets built [title, why, rough cost, marks on the plan], and the order of work
 const PLANS = {
   a: { name: '1안', tab: '동생이 앞방으로', title: '바깥 창이 있는 방에서 자요', line: '집 앞벽에 새 창을 내고 동생이 그 방으로 옮겨요. 창 없는 뒷방은 노래방이 돼요.', order: ['hall', 'map', 'dress', 'tv', 'my', 'kit', 'yard', 'shed', 'bath', 'path'],
-    eyes: { map: { at: [-2.3, 1.72], to: [-0.4, 0.9], yaw: 20 }, tv: { at: [-1.85, 6.45], to: [-0.8, 4.7], yaw: 55 } },
+    eyes: { map: { at: [-2.3, 1.72], to: [-0.4, 0.9], yaw: 20 }, tv: { at: [-1.85, 6.45], to: [-0.8, 4.7], yaw: 85 } },
     rooms: [
       { id: 'map', name: '노래방', size: '3.3 × 2.2m', was: '지금은 동생 방', line: '뒷벽 너머가 창고라 바깥 창을 낼 수 없는 방이에요. 창이 필요 없는 노래방으로 써요.',
         plan: ['소파와 긴 의자를 ㄱ자로 놓아 다섯 명쯤 앉아요.', '내 방, 아빠 방과 맞닿은 벽 두 곳은 방음층을 한 겹 더 대요. 방이 양쪽으로 5~10cm씩 줄어요.', '스피커는 벽에 달지 말고 바닥 받침에 세워요. 벽을 타고 가는 울림이 줄어요.', '문은 틈이 없는 방음문으로 바꿔요.'],

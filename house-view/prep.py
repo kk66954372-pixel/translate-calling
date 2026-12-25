@@ -5,7 +5,7 @@ from PIL import Image
 here = os.path.dirname(os.path.abspath(__file__)); out = here + '/img/'
 shots = json.load(open(here + '/shots.json')); LO, HI = math.radians(-65), math.radians(50)
 EYE = dict(hall=62, dress=12, my=-20, kit=-5, yard=-5, shed=-20, bath=15, path=0)  # first look, degrees to the right; same numbers as in rooms.js
-YAW = dict(a=dict(EYE, map=20, tv=55), b=dict(EYE, map=15, tv=78))
+YAW = dict(a=dict(EYE, map=20, tv=85), b=dict(EYE, map=15, tv=78))
 jobs = [(p, k, f'{d}/{k}.jpg', k + ('-2' if p == 'b' else '')) for p, d in (('a', sys.argv[1]), ('b', sys.argv[3])) for k in shots[p]]
 for p0, k, f, name in jobs:
     if not os.path.exists(f): print('missing', f); continue
