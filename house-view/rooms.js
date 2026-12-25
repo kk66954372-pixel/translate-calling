@@ -1,6 +1,6 @@
 // Words, prices (만 원, rough) and links for the rebuilt house. Positions are metres on the floor plan: [x, y].
 const EYES = {
-  hall: { at: [1.6, 5.75], to: [1.75, 8.5], yaw: 32 }, tv: { at: [-1.3, 7.3], to: [-.95, 5.2], yaw: 12 }, dress: { at: [-4.15, 2.3], to: [-3.3, .6], yaw: -3 }, map: { at: [-1.55, 2], to: [-.6, .7], yaw: 5 }, my: { at: [1.95, 2.25], to: [3.2, .7], yaw: -38 },
+  hall: { at: [1.6, 5.75], to: [1.75, 8.5], yaw: 60 }, tv: { at: [-1.3, 7.3], to: [-.95, 5.2], yaw: 12 }, dress: { at: [-4.15, 2.3], to: [-3.3, .6], yaw: -3 }, map: { at: [-1.55, 2], to: [-.6, .7], yaw: 5 }, my: { at: [1.95, 2.25], to: [3.2, .7], yaw: -38 },
   kit: { at: [-3.85, 4.35], to: [-5.5, 4.1], yaw: 10 }, yard: { at: [4.75, 6], to: [5.7, 8], yaw: -14 }, bath: { at: [-3.6, 7.1], to: [-5.5, 7], yaw: 14 }, path: { at: [-2.3, 5.3], to: [-2.3, 7], yaw: 5 },
 };
 // ways out of each room: [room it leads to, position of the door]
