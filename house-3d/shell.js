@@ -5,8 +5,8 @@ import { Kit } from 'room/kit.js';
 export const CUT = 1.2, H = 2.35, TH = .06;
 const PI = Math.PI, r3 = n => Math.round(n * 1000) / 1000;
 export let plan = window.START_PLAN;
-export const roomOf = id => plan.rooms.find(r => r.id === id), usePlan = p => { plan = p || window.START_PLAN; };
-export const BOX = (R => ({ x0: Math.min(...R.map(r => r.x)), x1: Math.max(...R.map(r => r.x + r.w)), z0: Math.min(...R.map(r => r.y)), z1: Math.max(...R.map(r => r.y + r.d)) }))(plan.rooms);
+export const BOX = {}, roomOf = id => plan.rooms.find(r => r.id === id), usePlan = p => { plan = p || window.START_PLAN; const R = plan.rooms; Object.assign(BOX, { x0: Math.min(...R.map(r => r.x)), x1: Math.max(...R.map(r => r.x + r.w)), z0: Math.min(...R.map(r => r.y)), z1: Math.max(...R.map(r => r.y + r.d)) }); };
+usePlan();
 // sill and head heights of windows, read from the photos
 const SILL = { o2: [.95, 1.98], o3: [.98, 1.84], o7: [.95, 1.9], o9: [.72, 1.85], o15: [1.2, 1.7], o16: [1.32, 2.05], o20: [1.45, 1.95] };
 
@@ -66,7 +66,7 @@ export function buildShell(k, fin) {
   }
   // floors, ceilings and the ground
   k.on('w', () => { for (const r of plan.rooms) { const F = fin(r.id), lift = r.id === 'entry' ? .012 : 0; k.box(r.w, .1, r.d, F.floor, r.x + r.w / 2, -.1 + lift, r.y + r.d / 2, { r: 0 }); }
-    const w = BOX.x1 - BOX.x0, d = BOX.z1 - BOX.z0, cx = (BOX.x0 + BOX.x1) / 2; k.box(w + .16, .12, d + .16, M.paint('#59645d'), cx, -.22, BOX.z0 + d / 2, { r: 0 });
+    const w = BOX.x1 - BOX.x0, d = BOX.z1 - BOX.z0, cx = (BOX.x0 + BOX.x1) / 2; for (const r of plan.rooms) k.box(r.w + .16, .12, r.d + .16, M.paint('#59645d'), r.x + r.w / 2, -.22, r.y + r.d / 2, { r: 0 });
     k.box(w + 1.5, .08, d + 2.9, fin.grass, cx, -.24, BOX.z0 + d / 2 + .75, { r: 0 }); });
   k.on('C', () => { for (const r of plan.rooms) { if (r.id === 'entry' || r.id === 'yard') continue; const F = fin(r.id); k.box(r.w, .03, r.d, F.ceil, r.x + r.w / 2, H, r.y + r.d / 2, { r: 0 }); }
     const y = roomOf('yard'), st = M.paint('#7d8c95', { roughness: .5, metalness: .3 }); for (let i = 0; i <= 6; i++) k.box(y.w, .1, .06, st, y.x + y.w / 2, H, y.y + .1 + i * (y.d - .2) / 6); k.pic(y.w, y.d, M.sheer('#cfdde2', .75), y.x + y.w / 2, H + .12, y.y + y.d / 2, PI / 2); });

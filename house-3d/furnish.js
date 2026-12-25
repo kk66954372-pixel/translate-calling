@@ -41,7 +41,7 @@ export const parts = k => { const { M } = k, wh = M.paint('#eef0ee', { roughness
     drape: (wall, t, w, m, h = 2.05) => k.hang(wall, t, 0, () => { k.rod([-w / 2 - .1, h + .02, .08], [w / 2 + .1, h + .02, .08], .009, blk); for (const s of [-1, 1]) k.curtain(.3, h - .04, m, s * w / 2, .03, .08, 6); }),
   }; return P; };
 
-const worldMap = (k, y, z, w) => [[-.3, .11, .1, .07, '#e0b75c'], [-.22, .05, .05, .05, '#e0b75c'], [-.17, -.09, .05, .1, '#7fa66a'], [.02, .12, .06, .045, '#c9805a'], [.04, -.03, .065, .1, '#d9a24c'], [.2, .11, .14, .08, '#8fae72'], [.24, .02, .05, .05, '#c9805a'], [.34, -.12, .06, .04, '#d9a24c'], [-.1, .19, .04, .03, '#f0efe8']].forEach(([x, dy, a, b, c]) => k.ball(1, k.M.paint(c), x * w, y + dy * w, z, a * w, b * w, .001, 18));
+export const worldMap = (k, y, z, w) => [[-.3, .11, .1, .07, '#e0b75c'], [-.22, .05, .05, .05, '#e0b75c'], [-.17, -.09, .05, .1, '#7fa66a'], [.02, .12, .06, .045, '#c9805a'], [.04, -.03, .065, .1, '#d9a24c'], [.2, .11, .14, .08, '#8fae72'], [.24, .02, .05, .05, '#c9805a'], [.34, -.12, .06, .04, '#d9a24c'], [-.1, .19, .04, .03, '#f0efe8']].forEach(([x, dy, a, b, c]) => k.ball(1, k.M.paint(c), x * w, y + dy * w, z, a * w, b * w, .001, 18));
 
 /* ---------- finishes ---------- */
 export function finishes(M, state) { const next = state !== 'now';

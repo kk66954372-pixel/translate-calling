@@ -42,7 +42,7 @@ function tags() {
 const bars = a => { const m = Math.max(...a.map(x => x[1])); return `<div class="bars">${a.map(([n, p]) => `<div><span>${n}</span><b>${p}만</b><i style="width:${p / m * 100}%"></i></div>`).join('')}</div>`; };
 function show() {
   const id = location.hash.slice(1), r = byId(id) || ROOMS[0]; if (r === room) return; room = r; yaw = rad(EYES[r.id].yaw); vx = vy = 0; pitch = -.14; picture(r.id); tags();
-  $('#room').innerHTML = `<div><h2>${r.name}<small>${r.was}</small></h2><p class="lead">${r.line}</p><ul>${r.plan.map(t => `<li>${t}</li>`).join('')}</ul>${r.warn ? `<p class="warn">${r.warn}</p>` : ''}</div><div><h3>살 것 약 ${sum(r.buy)}만 원</h3>${bars(r.buy)}</div>`;
+  $('#room').innerHTML = `<div><h2>${r.name}<small>${r.size}</small></h2><p>${r.was}</p><p class="lead">${r.line}</p><ul>${r.plan.map(t => `<li>${t}</li>`).join('')}</ul>${r.warn ? `<p class="warn">${r.warn}</p>` : ''}</div><div><h3>살 것 약 ${sum(r.buy)}만 원</h3>${bars(r.buy)}</div>`;
   document.querySelectorAll('#pick a').forEach(a => a.toggleAttribute('aria-current', a.hash === '#' + r.id)); const c = $('#pick [aria-current]'), p = $('#pick'); p.scrollTo({ left: c.offsetLeft - p.clientWidth / 2 + c.clientWidth / 2, behavior: calm ? 'auto' : 'smooth' });
 }
 
@@ -63,9 +63,9 @@ canvas.addEventListener('webglcontextlost', () => { note.hidden = false; note.te
 
 /* ---------- the rest of the page ---------- */
 $('#pick').innerHTML = ROOMS.map(r => `<a href="#${r.id}"><img src="img/${r.id}-c.jpg" alt="" loading="lazy">${r.name}</a>`).join('');
-const at = ([x, y]) => `left:${((x - .55) / 13 + .5) * 100}%;top:${((y - 4.3) / (13 * 1130 / 1600) + .5) * 100}%`;
-$('#p-now').insertAdjacentHTML('beforeend', [['옷방', -4.2, 1.5], ['동생 방', -1.4, 1.5], ['내 방', 1.7, 1.5], ['주방', -4.2, 4.3], ['화장실', -4.2, 7.2], ['아빠 방 (TV)', -1.4, 6.6], ['노래방 있는 거실', 1.75, 5.7], ['마당', 5.05, 4.3]].map(([n, x, y]) => `<span style="${at([x, y])}">${n}</span>`).join(''));
-$('#p-new').insertAdjacentHTML('beforeend', [['dress', -4.2, 1.9], ['map', -1.4, 2.4], ['my', 1.7, 1.75], ['kit', -4.1, 4.2], ['bath', -4.2, 7.2], ['tv', -.9, 7.6], ['hall', 1.6, 4.85], ['yard', 5.05, 4.5]].map(([id, x, y]) => `<a href="#${id}" style="${at([x, y])}">${byId(id).name}</a>`).join('') + BUILD.flatMap((b, i) => b.slice(3).map(p => `<b style="${at(p)}">${i + 1}</b>`)).join(''));
+const at = ([x, y]) => `left:${((x - .42) / 13.3 + .5) * 100}%;top:${((y - 2.52) / (13.3 * 1300 / 1600) + .5) * 100}%`;
+$('#p-now').innerHTML = `<svg viewBox="-6.23 -2.88 13.3 10.8" role="img" aria-label="지금 집 평면. 잰 치수가 적혀 있어요">${NOW.map(([n, z, x, y, w, d, g]) => `<rect x="${x}" y="${y}" width="${w}" height="${d}" class="${g ? 'g' : ''}"/>`).join('')}${GAPS.map(([a, b, c, d, w]) => `<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" class="${w ? 'w' : 'd'}"/>`).join('')}${NOW.map(([n, z, x, y, w, d]) => `<text x="${x + w / 2}" y="${y + d / 2 - .06}">${n}</text><text x="${x + w / 2}" y="${y + d / 2 + .42}" class="s">${z || '어림'}</text>`).join('')}</svg>`;
+$('#p-new').insertAdjacentHTML('beforeend', [['dress', -4.1, 1.9], ['map', -1.5, 1.7], ['my', 2.2, 1.45], ['kit', -4.4, 4.2], ['bath', -4.4, 7.3], ['tv', -1.15, 7], ['hall', 1.75, 5.05], ['yard', 5.05, 5.35], ['shed', 3.3, -1.5]].map(([id, x, y]) => `<a href="#${id}" style="${at([x, y])}">${byId(id).name}</a>`).join('') + BUILD.flatMap((b, i) => b.slice(3).map(p => `<b style="${at(p)}">${i + 1}</b>`)).join(''));
 $('#p-new').addEventListener('click', e => { if (e.target.closest('a')) view.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' }); });
 $('#build').innerHTML = BUILD.map(([t, w, p], i) => `<li><b>${i + 1}</b><h3>${t}</h3><b>약 ${p}만</b><p>${w}</p></li>`).join('');
 const work = BUILD.reduce((n, b) => n + b[2], 0), stuff = ROOMS.map(r => [r.name, sum(r.buy)]).sort((a, b) => b[1] - a[1]);

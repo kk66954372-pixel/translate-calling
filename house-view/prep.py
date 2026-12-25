@@ -3,7 +3,7 @@ import sys, json, math, os, numpy as np
 from PIL import Image
 src, scene = sys.argv[1], json.load(open(sys.argv[2])); here = os.path.dirname(os.path.abspath(__file__)); out = here + '/img/'
 shots = json.load(open(here + '/shots.json')); LO, HI = math.radians(-65), math.radians(50)
-YAW = {'hall': 60, 'tv': 12, 'my': -38, 'map': 5, 'dress': -3, 'kit': 10, 'bath': 14, 'yard': -14, 'path': 5}  # first look, degrees to the right; same numbers as EYES in rooms.js
+YAW = {'hall': 62, 'tv': 50, 'dress': 12, 'map': 15, 'my': -20, 'kit': -5, 'yard': -28, 'shed': -25, 'bath': 15, 'path': 0}  # first look, degrees to the right; same numbers as EYES in rooms.js
 for k in shots:
     f = f'{src}/{k}.jpg'
     if k == 'top' or not os.path.exists(f): continue

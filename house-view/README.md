@@ -9,4 +9,4 @@
 
 1. 브라우저에서 `/house-3d/`를 열고 `house.set({ state: 'fresh' })`로 모델을 만든 뒤 three.js `GLTFExporter`로 `scene.glb`를, 조명과 가구 목록을 `scene.json`(`{ lights, items }`)으로 저장합니다.
 2. `pip install bpy` 후 `python render.py scene.glb shots.json <폴더>` (4코어에서 방 하나에 몇 분)
-3. `python prep.py <폴더> scene.json` 으로 `img/`와 `labels.js`를 만듭니다. `top.jpg`, `top-now.jpg`는 위에서 본 그림입니다.
+3. `python prep.py <폴더> scene.json` 으로 `img/`와 `labels.js`를 만듭니다. `top.jpg`는 위에서 본 그림이고, 지금 집 평면은 `rooms.js`의 `NOW`로 그립니다.
