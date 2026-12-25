@@ -1,7 +1,7 @@
 // A small panorama viewer: one full-screen WebGL shader turns the 360 picture into the view from where you stand.
 {
 const $ = s => document.querySelector(s), view = $('#view'), canvas = $('#gl'), marks = $('#marks'), note = $('#note'), PI = Math.PI, rad = d => d * PI / 180;
-const LO = rad(-65), HI = rad(50), both = Object.fromEntries(Object.entries(PLANS).map(([k, p]) => [k, p.order.map(id => p.rooms.find(r => r.id === id) || ROOMS.find(r => r.id === id))])), OWN = { a: [], b: ['map', 'tv', 'my', 'path', 'top'], c: ['hall', 'tv', 'dress', 'map', 'my', 'yard', 'kit', 'path', 'top'] }, SUF = { a: '', b: '-2', c: '-3' }, WHO = { a: { sing: 'map', brother: 'tv', dad: 'dress' }, b: { sing: 'tv', brother: 'map', dad: 'dress' }, c: { sing: 'hall', brother: 'map', dad: 'tv' } }, // files of their own, address endings, who is where
+const LO = rad(-65), HI = rad(50), both = Object.fromEntries(Object.entries(PLANS).map(([k, p]) => [k, p.order.map(id => p.rooms.find(r => r.id === id) || ROOMS.find(r => r.id === id))])), OWN = { a: [], b: ['map', 'tv', 'my', 'path', 'top'], c: ['hall', 'tv', 'dress', 'map', 'my', 'yard', 'kit', 'path', 'top'], d: ['tv', 'hall', 'dress', 'map', 'my', 'kit', 'yard', 'bath', 'top'] }, SUF = { a: '', b: '-2', c: '-3', d: '-4' }, WHO = { a: { living: 'hall', sing: 'map', brother: 'tv', dad: 'dress' }, b: { living: 'hall', sing: 'tv', brother: 'map', dad: 'dress' }, c: { living: 'hall', sing: 'hall', brother: 'map', dad: 'tv' }, d: { sing: 'hall', brother: 'map', dad: 'dress', living: 'tv' } }, // files of their own, address endings, who is where
    byId = id => both[plan].find(r => r.id === id), sum = a => a.reduce((n, x) => n + x[1], 0), EYE = 1.5;
 let plan = 'a', room = null, yaw = 0, pitch = -.12, fov = 1.52, names = false, dirty = true, vy = 0, vx = 0;
 
@@ -38,13 +38,13 @@ async function picture(id) {
   try { const i = await load(`img/${f}.jpg`); sharp = true; put(i); if (now()) { note.textContent = '끌어서 둘러보고, 노란 버튼으로 옆방에 가요'; setTimeout(() => { if (now()) note.hidden = true; }, 4500); } } catch { if (now()) note.textContent = '그림을 불러오지 못했어요. 다시 열어 주세요.'; }
 }
 function tags() {
-  marks.replaceChildren(...DOORS[room.id].map(([to, [x, y]]) => { const a = document.createElement('a'); a.href = link(to); a.textContent = byId(to).name + ' 가기'; a.at = [x, y, 1.15]; return a; }),
+  marks.replaceChildren(...(PLANS[plan].doors?.[room.id] || DOORS[room.id]).map(([to, [x, y]]) => { const a = document.createElement('a'); a.href = link(to); a.textContent = byId(to).name + ' 가기'; a.at = [x, y, 1.15]; return a; }),
     ...(names ? (LABELS[plan][room.id] || []) : []).map(([n, x, y, w, d]) => { const s = document.createElement('span'), m = document.createElement('small'); s.textContent = n; m.textContent = `${w}×${d}cm`; s.append(m); s.at = [x, y, .85]; return s; })); dirty = true;
 }
 const bars = a => { const m = Math.max(...a.map(x => x[1])); return `<div class="bars">${a.map(([n, p]) => `<div><span>${n}</span><b>${p}만</b><i style="width:${p / m * 100}%"></i></div>`).join('')}</div>`; };
 const row = b => b.reduce((n, x) => n + x[2], 0);
 function show() {
-  const [, id, two] = location.hash.match(/^#([a-z]+)(-[23])?$/) || [], np = { '-2': 'b', '-3': 'c' }[two] || 'a', fresh = np !== plan || !room; plan = np; const r = byId(id) || both[plan][0]; if (fresh) drawPlan(); else if (r === room) return;
+  const [, id, two] = location.hash.match(/^#([a-z]+)(-[234])?$/) || [], np = { '-2': 'b', '-3': 'c', '-4': 'd' }[two] || 'a', fresh = np !== plan || !room; plan = np; const r = byId(id) || both[plan][0]; if (fresh) drawPlan(); else if (r === room) return;
   const keep = fresh && room === r; room = r; if (!keep) { yaw = rad(eye(r.id).yaw); pitch = -.14; } vx = vy = 0; picture(r.id); tags();
   $('#room').innerHTML = `<div><h2>${r.name}<small>${r.size}</small></h2><p>${r.was}</p><p class="lead">${r.line}</p><ul>${r.plan.map(t => `<li>${t}</li>`).join('')}</ul>${r.warn ? `<p class="warn">${r.warn}</p>` : ''}</div><div><h3>살 것 약 ${sum(r.buy)}만 원</h3>${bars(r.buy)}</div>`;
   document.querySelectorAll('#pick a').forEach(a => a.toggleAttribute('aria-current', a.hash === link(r.id))); const c = $('#pick [aria-current]'), p = $('#pick'); p.scrollTo({ left: c.offsetLeft - p.clientWidth / 2 + c.clientWidth / 2, behavior: calm || fresh ? 'auto' : 'smooth' });
@@ -80,7 +80,7 @@ function drawPlan() { // everything that depends on which of the two plans is ch
   $('#costs').innerHTML = bars([['공사', work], ...both[plan].map(r => [r.name, sum(r.buy)]).sort((a, b) => b[1] - a[1])]); $('#steps ol').innerHTML = P.steps.map(t => `<li>${t}</li>`).join('');
 }
 $('#versus').innerHTML = `<thead><tr><td></td>${Object.values(PLANS).map(p => `<th scope="col">${p.name}<small>${p.tab}</small></th>`).join('')}</tr></thead><tbody>${[...VERSUS, ['공사비 어림', ...Object.keys(PLANS).map(k => won(total(k).work))], ['가구까지 모두', ...Object.keys(PLANS).map(k => won(total(k).all))]].map(([q, ...v]) => `<tr><th scope="row">${q}</th>${v.map(x => `<td>${x}</td>`).join('')}</tr>`).join('')}</tbody>`;
-document.querySelectorAll('[data-plan]').forEach(b => b.onclick = () => { if (b.dataset.plan === plan) return; const to = b.dataset.plan, who = Object.keys(WHO[plan]).find(w => WHO[plan][w] === room.id && room.id !== 'hall'); location.hash = (who ? WHO[to][who] : room.id) + SUF[to]; });
+document.querySelectorAll('[data-plan]').forEach(b => b.onclick = () => { if (b.dataset.plan === plan) return; const to = b.dataset.plan, who = Object.keys(WHO[plan]).find(w => WHO[plan][w] === room.id); location.hash = (who ? WHO[to][who] : room.id) + SUF[to]; });
 $('#p-new').addEventListener('click', e => { if (e.target.closest('a')) view.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' }); });
 addEventListener('hashchange', show); show();
 }
