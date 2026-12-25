@@ -1,7 +1,8 @@
 // A small panorama viewer: one full-screen WebGL shader turns the 360 picture into the view from where you stand.
 {
 const $ = s => document.querySelector(s), view = $('#view'), canvas = $('#gl'), marks = $('#marks'), note = $('#note'), PI = Math.PI, rad = d => d * PI / 180;
-const LO = rad(-65), HI = rad(50), both = Object.fromEntries(Object.entries(PLANS).map(([k, p]) => [k, p.order.map(id => p.rooms.find(r => r.id === id) || ROOMS.find(r => r.id === id))])), OWN = ['map', 'tv', 'my', 'path', 'top'], SWAP = { map: 'tv', tv: 'map' }, byId = id => both[plan].find(r => r.id === id), sum = a => a.reduce((n, x) => n + x[1], 0), EYE = 1.5;
+const LO = rad(-65), HI = rad(50), both = Object.fromEntries(Object.entries(PLANS).map(([k, p]) => [k, p.order.map(id => p.rooms.find(r => r.id === id) || ROOMS.find(r => r.id === id))])), OWN = { a: [], b: ['map', 'tv', 'my', 'path', 'top'], c: ['hall', 'tv', 'dress', 'map', 'my', 'yard', 'kit', 'path', 'top'] }, SUF = { a: '', b: '-2', c: '-3' }, WHO = { a: { sing: 'map', brother: 'tv', dad: 'dress' }, b: { sing: 'tv', brother: 'map', dad: 'dress' }, c: { sing: 'hall', brother: 'map', dad: 'tv' } }, // files of their own, address endings, who is where
+   byId = id => both[plan].find(r => r.id === id), sum = a => a.reduce((n, x) => n + x[1], 0), EYE = 1.5;
 let plan = 'a', room = null, yaw = 0, pitch = -.12, fov = 1.52, names = false, dirty = true, vy = 0, vx = 0;
 
 /* ---------- drawing ---------- */
@@ -13,7 +14,7 @@ if (gl) {
   gl.linkProgram(p); gl.useProgram(p); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); const a = gl.getAttribLocation(p, 'a'); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
   uni = Object.fromEntries(['k', 'r', 'lat'].map(n => [n, gl.getUniformLocation(p, n)])); tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex); for (const [q, x] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, q, x);
 }
-const eye = id => PLANS[plan].eyes[id] || EYES[id], file = id => id + (plan === 'b' && OWN.includes(id) ? '-2' : ''), link = id => '#' + id + (plan === 'b' ? '-2' : '');
+const eye = id => PLANS[plan].eyes[id] || EYES[id], file = id => id + (OWN[plan].includes(id) ? SUF[plan] : ''), link = id => '#' + id + SUF[plan];
 const half = () => { const W = view.clientWidth, H = view.clientHeight, t = Math.tan(fov / 2), a = W / H; return a > 1 ? [t, t / a] : [t * Math.max(a, .66), t * Math.max(a, .66) / a]; }; // fov is measured along the longer reading direction
 function draw() {
   const [kx, ky] = half(), top = Math.atan(ky); pitch = Math.max(LO + top + .01, Math.min(HI - top - .01, pitch)); if (LO + top > HI - top) pitch = (LO + HI) / 2;
@@ -43,8 +44,8 @@ function tags() {
 const bars = a => { const m = Math.max(...a.map(x => x[1])); return `<div class="bars">${a.map(([n, p]) => `<div><span>${n}</span><b>${p}만</b><i style="width:${p / m * 100}%"></i></div>`).join('')}</div>`; };
 const row = b => b.reduce((n, x) => n + x[2], 0);
 function show() {
-  const [, id, two] = location.hash.match(/^#([a-z]+)(-2)?$/) || [], np = two ? 'b' : 'a', fresh = np !== plan || !room; plan = np; const r = byId(id) || both[plan][0]; if (fresh) drawPlan(); else if (r === room) return;
-  const keep = fresh && room && room.id === r.id; room = r; if (!keep || !ROOMS.includes(r)) { yaw = rad(eye(r.id).yaw); pitch = -.14; } vx = vy = 0; picture(r.id); tags();
+  const [, id, two] = location.hash.match(/^#([a-z]+)(-[23])?$/) || [], np = { '-2': 'b', '-3': 'c' }[two] || 'a', fresh = np !== plan || !room; plan = np; const r = byId(id) || both[plan][0]; if (fresh) drawPlan(); else if (r === room) return;
+  const keep = fresh && room === r; room = r; if (!keep) { yaw = rad(eye(r.id).yaw); pitch = -.14; } vx = vy = 0; picture(r.id); tags();
   $('#room').innerHTML = `<div><h2>${r.name}<small>${r.size}</small></h2><p>${r.was}</p><p class="lead">${r.line}</p><ul>${r.plan.map(t => `<li>${t}</li>`).join('')}</ul>${r.warn ? `<p class="warn">${r.warn}</p>` : ''}</div><div><h3>살 것 약 ${sum(r.buy)}만 원</h3>${bars(r.buy)}</div>`;
   document.querySelectorAll('#pick a').forEach(a => a.toggleAttribute('aria-current', a.hash === link(r.id))); const c = $('#pick [aria-current]'), p = $('#pick'); p.scrollTo({ left: c.offsetLeft - p.clientWidth / 2 + c.clientWidth / 2, behavior: calm || fresh ? 'auto' : 'smooth' });
 }
@@ -78,8 +79,8 @@ function drawPlan() { // everything that depends on which of the two plans is ch
   const { work, stuff, all } = total(plan); $('#sum').textContent = won(all); $('#sumnote').textContent = `${P.name}을 전부 다 했을 때 어림한 값이에요. 공사 ${work}만 원, 가구와 꾸미기 ${stuff}만 원입니다. 물 새는 곳 수리비, 전기 공사, 구조 확인 비용은 넣지 않았어요.`;
   $('#costs').innerHTML = bars([['공사', work], ...both[plan].map(r => [r.name, sum(r.buy)]).sort((a, b) => b[1] - a[1])]); $('#steps ol').innerHTML = P.steps.map(t => `<li>${t}</li>`).join('');
 }
-$('#versus').innerHTML = `<thead><tr><td></td>${Object.values(PLANS).map(p => `<th scope="col">${p.name}<small>${p.tab}</small></th>`).join('')}</tr></thead><tbody>${[...VERSUS, ['공사비 어림', ...['a', 'b'].map(k => won(total(k).work))], ['가구까지 모두', ...['a', 'b'].map(k => won(total(k).all))]].map(([q, a, b]) => `<tr><th scope="row">${q}</th><td>${a}</td><td>${b}</td></tr>`).join('')}</tbody>`;
-document.querySelectorAll('[data-plan]').forEach(b => b.onclick = () => { if (b.dataset.plan === plan) return; const id = SWAP[room.id] || room.id; location.hash = id + (b.dataset.plan === 'b' ? '-2' : ''); });
+$('#versus').innerHTML = `<thead><tr><td></td>${Object.values(PLANS).map(p => `<th scope="col">${p.name}<small>${p.tab}</small></th>`).join('')}</tr></thead><tbody>${[...VERSUS, ['공사비 어림', ...Object.keys(PLANS).map(k => won(total(k).work))], ['가구까지 모두', ...Object.keys(PLANS).map(k => won(total(k).all))]].map(([q, ...v]) => `<tr><th scope="row">${q}</th>${v.map(x => `<td>${x}</td>`).join('')}</tr>`).join('')}</tbody>`;
+document.querySelectorAll('[data-plan]').forEach(b => b.onclick = () => { if (b.dataset.plan === plan) return; const to = b.dataset.plan, who = Object.keys(WHO[plan]).find(w => WHO[plan][w] === room.id && room.id !== 'hall'); location.hash = (who ? WHO[to][who] : room.id) + SUF[to]; });
 $('#p-new').addEventListener('click', e => { if (e.target.closest('a')) view.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' }); });
 addEventListener('hashchange', show); show();
 }
