@@ -19,7 +19,7 @@ function memoryStore() {
   const messages = new Map(); // roomId -> msg[]
   const subs = new Map(); // endpoint -> {userId, sub}
 
-  const roomView = (r) => r && { id: r.id, created: r.created, members: [...r.members.keys()] };
+  const roomView = (r) => r && { id: r.id, created: r.created, members: [...r.members.keys()], tone: r.tone ?? "auto" };
 
   return {
     kind: "memory",
@@ -100,6 +100,11 @@ function memoryStore() {
     },
     async roomsOf(userId) {
       return [...rooms.values()].filter((r) => r.members.has(userId)).map((r) => ({ ...roomView(r), hidden: Boolean(r.members.get(userId).hidden) }));
+    },
+    /** How the pair wants to be translated: "auto" | "casual" | "polite". */
+    async setTone(roomId, tone) {
+      const r = rooms.get(roomId);
+      if (r) r.tone = tone;
     },
     /** Hide a room from one member's list (or show it again). */
     async setHidden(roomId, userId, hidden) {
@@ -221,6 +226,7 @@ async function postgresStore(url) {
         INSERT INTO user_keys (key_hash, user_id, created) SELECT key_hash, id, created FROM users ON CONFLICT DO NOTHING;
         -- A member can hide a room from their list; a new message shows it again.
         ALTER TABLE room_members ADD COLUMN IF NOT EXISTS hidden BOOLEAN NOT NULL DEFAULT false;
+        ALTER TABLE rooms ADD COLUMN IF NOT EXISTS tone TEXT NOT NULL DEFAULT 'auto';
       `);
     },
     async getSetting(k) {
@@ -305,13 +311,13 @@ async function postgresStore(url) {
       const r = await q("INSERT INTO rooms (id, created) VALUES ($1, $2) ON CONFLICT DO NOTHING RETURNING id", [id, now]);
       if (!r.rowCount) return null;
       for (const m of memberIds) await q("INSERT INTO room_members (room_id, user_id, last_read) VALUES ($1, $2, $3)", [id, m, now]);
-      return { id, created: now, members: [...memberIds] };
+      return { id, created: now, members: [...memberIds], tone: "auto" };
     },
     async getRoom(id) {
-      const r = (await q("SELECT id, created FROM rooms WHERE id = $1", [id])).rows[0];
+      const r = (await q("SELECT id, created, tone FROM rooms WHERE id = $1", [id])).rows[0];
       if (!r) return null;
       const members = (await q("SELECT user_id FROM room_members WHERE room_id = $1", [id])).rows.map((x) => x.user_id);
-      return { id: r.id, created: Number(r.created), members };
+      return { id: r.id, created: Number(r.created), members, tone: r.tone };
     },
     async addMember(id, userId) {
       await q("INSERT INTO room_members (room_id, user_id, last_read) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING", [id, userId, Date.now()]);
@@ -319,13 +325,16 @@ async function postgresStore(url) {
     async roomsOf(userId) {
       const rows = (
         await q(
-          `SELECT r.id, r.created, array_agg(m2.user_id) AS members, bool_and(m.hidden) AS hidden
+          `SELECT r.id, r.created, r.tone, array_agg(m2.user_id) AS members, bool_and(m.hidden) AS hidden
              FROM room_members m JOIN rooms r ON r.id = m.room_id JOIN room_members m2 ON m2.room_id = r.id
-            WHERE m.user_id = $1 GROUP BY r.id, r.created`,
+            WHERE m.user_id = $1 GROUP BY r.id, r.created, r.tone`,
           [userId],
         )
       ).rows;
-      return rows.map((r) => ({ id: r.id, created: Number(r.created), members: r.members, hidden: Boolean(r.hidden) }));
+      return rows.map((r) => ({ id: r.id, created: Number(r.created), members: r.members, tone: r.tone, hidden: Boolean(r.hidden) }));
+    },
+    async setTone(roomId, tone) {
+      await q("UPDATE rooms SET tone = $2 WHERE id = $1", [roomId, tone]);
     },
     async setHidden(roomId, userId, hidden) {
       await q("UPDATE room_members SET hidden = $3 WHERE room_id = $1 AND user_id = $2", [roomId, userId, hidden]);

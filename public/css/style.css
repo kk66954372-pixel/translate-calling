@@ -241,6 +241,9 @@ input, textarea { font: inherit; color: inherit; }
 .modal-card p { margin: 0 0 18px; font-weight: 600; font-size: 16px; }
 .modal-actions { display: flex; gap: 8px; justify-content: center; }
 .modal-actions .btn { flex: 1; }
+.modal-actions.column { flex-direction: column; }
+.modal-actions.column .btn { flex: none; width: 100%; }
+.modal-actions.column .btn.danger { margin-top: 6px; }
 .toast {
   position: fixed; left: 50%; top: 72px; transform: translateX(-50%); z-index: 30; max-width: calc(100% - 32px);
   background: #1d1b19; color: #fff; padding: 10px 16px; border-radius: 12px; font-size: 14px; box-shadow: var(--shadow); text-align: center;

@@ -32,8 +32,10 @@ function streamUrl(lang, multi) {
     channels: "1",
     interim_results: "true",
     punctuate: "true",
-    endpointing: "400", // ms of silence that ends a sentence
-    utterance_end_ms: "1200", // backup end-of-sentence signal for noisy audio
+    // ms of silence that ends a sentence. Korean and Japanese speakers pause mid-thought
+    // ("그래서… 어제 그 가게에…"); at 400 ms those halves were translated on their own and came out odd.
+    endpointing: "1000",
+    utterance_end_ms: "1500", // backup end-of-sentence signal for noisy audio
     vad_events: "true",
   });
   if (multi) {
@@ -109,12 +111,37 @@ export const isMisheard = (text) => FOREIGN.test(text);
 const CJK = "\\u3000-\\u30ff\\u3400-\\u9fff\\uff00-\\uffef";
 const CJK_GAP = new RegExp(`(?<=[${CJK}])\\s+(?=[${CJK}])`, "g");
 
+// A piece that ends like this is the first half of a thought ("어제 그 가게에 갔는데", "昨日行ったけど",
+// "음…", "えっと"): hold it for a moment and translate it together with what the speaker says next.
+// Short complete replies ("응", "そうだね") are not held, so they show up as fast as before.
+const UNFINISHED = {
+  ko: /(?:는데|은데|인데|한데|던데|근데|고|서|면|니까|지만|거나|다가|려고|면서|도록|랑|하고|에서|한테|에게|부터|까지|그리고|그러면|그럼|아니면|그래도)$/,
+  ja: /(?:けど|けれど|けども|ので|たら|れば|ながら|そして|それで|だから|とか)$/,
+};
+// Fillers on their own ("음", "그러니까", "えっと"). Only the whole piece: "했어" is a finished sentence.
+const FILLER = {
+  ko: /^(?:음+|어+|그+|저기|저|그러니까|그니까|아니)$/,
+  ja: /^(?:あの|えっと|えーと|えー|その|なんか|でも|まあ)$/,
+};
+const HOLD_MS = 1500; // how long to wait for the rest
+const HOLD_MAX_MS = 6000; // never hold one thought longer than this
+const HOLD_MAX_CHARS = 80;
+export function looksUnfinished(text, lang) {
+  if (/[?？!！]\s*$/.test(text)) return false;
+  const bare = text.replace(/[\s.,。、…~〜ー-]+$/u, "");
+  const l = lang === "ja" ? "ja" : "ko";
+  return Boolean(bare) && (UNFINISHED[l].test(bare) || FILLER[l].test(bare));
+}
+
 class DeepgramStream {
   constructor(h) {
     this.h = h;
     this.closed = false;
     this.pending = []; // audio that arrived before the socket opened
     this.finals = []; // finished segments of the sentence being spoken
+    this.held = ""; // an unfinished thought waiting for its second half
+    this.heldSince = 0;
+    this.holdTimer = null;
     this.lastAudio = Date.now();
     this.finalized = true; // no audio since the last Finalize
     // Removes spaces only between Japanese characters, so it is safe for Korean (Hangul is not in CJK).
@@ -126,7 +153,8 @@ class DeepgramStream {
       const idle = Date.now() - this.lastAudio;
       // The browser only sends audio while someone speaks. When it stops, ask Deepgram to finish the
       // sentence now instead of waiting for more audio.
-      if (!this.finalized && idle > 1200) {
+      // (The browser already sends 1.2 s of trailing silence, so Deepgram has had the chance to end it.)
+      if (!this.finalized && idle > 700) {
         this.finalized = true;
         this.ws.send(JSON.stringify({ type: "Finalize" }));
       }
@@ -191,7 +219,7 @@ class DeepgramStream {
     if (this.closed) return;
     this.closed = true;
     clearInterval(this.keepAlive);
-    this.#flush();
+    this.#flush(true);
     try {
       if (this.ws.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify({ type: "CloseStream" }));
       setTimeout(() => this.ws.terminate(), 1500);
@@ -209,24 +237,48 @@ class DeepgramStream {
     if (msg.type !== "Results") return;
     const text = msg.channel?.alternatives?.[0]?.transcript?.trim() ?? "";
     if (text && isMisheard(text)) return; // never show or translate it
+    // Talking again while a half thought waits: keep waiting (with a safety limit) for the end of it.
+    if (text && this.held) this.#hold(HOLD_MAX_MS);
+    const shown = (parts) => this.join([this.held, ...parts].filter(Boolean));
     if (msg.is_final) {
       if (text) this.finals.push(text);
       if (msg.speech_final || msg.from_finalize) this.#flush();
-      else if (this.finals.length) this.h.onInterim(this.join(this.finals));
+      else if (this.finals.length) this.h.onInterim(shown(this.finals));
     } else if (text) {
-      this.h.onInterim(this.join([...this.finals, text]));
+      this.h.onInterim(shown([...this.finals, text]));
     }
   }
 
-  /** The speaker paused: hand over the finished sentence. */
-  #flush() {
-    const sentence = this.join(this.finals);
+  /** The speaker paused: hand over the sentence, or hold it if it sounds like only half of one. */
+  #flush(force = false) {
+    const text = this.join([this.held, ...this.finals].filter(Boolean));
     this.finals = [];
-    if (sentence) this.h.onFinal(sentence);
+    if (!text) return;
+    const now = Date.now();
+    if (!this.held) this.heldSince = now;
+    this.held = text;
+    if (!force && now - this.heldSince < HOLD_MAX_MS && text.length < HOLD_MAX_CHARS && looksUnfinished(text, this.h.lang)) {
+      this.#hold(HOLD_MS);
+      return;
+    }
+    this.#release();
+  }
+
+  #hold(ms) {
+    clearTimeout(this.holdTimer);
+    this.holdTimer = setTimeout(() => this.#release(), ms);
+  }
+
+  #release() {
+    clearTimeout(this.holdTimer);
+    const text = this.held;
+    this.held = "";
+    if (text) this.h.onFinal(text);
   }
 
   #fail(code) {
     if (this.closed) return;
+    this.#release(); // a half thought that was waiting still gets its caption
     this.closed = true;
     clearInterval(this.keepAlive);
     try {

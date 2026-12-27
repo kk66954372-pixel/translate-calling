@@ -142,14 +142,14 @@ function escapeXml(s) {
  * @param {{kind?: "chat"|"caption"}} [options]
  * @returns {Promise<{text: string, ok: boolean, error?: string}>}
  */
-export async function translate(text, from, to, context = [], { kind = "chat", speaker, listener } = {}) {
+export async function translate(text, from, to, context = [], { kind = "chat", speaker, listener, tone = "auto" } = {}) {
   const input = String(text || "").trim().slice(0, MAX_INPUT_CHARS);
   if (!input) return { text: "", ok: true };
   if (from === to) return { text: input, ok: true };
 
   // Only cache context-free lookups for short phrases; longer lines depend on context.
   // The speaker is part of the key: "나도" can become 僕も or 私も depending on who says it.
-  const cacheKey = input.length <= 20 ? `${kind}:${from}>${to}:${speaker ?? ""}:${input}` : null;
+  const cacheKey = input.length <= 20 ? `${kind}:${from}>${to}:${speaker ?? ""}:${tone}:${input}` : null;
   if (cacheKey) {
     const hit = cacheGet(cacheKey);
     if (hit !== undefined) return { text: hit, ok: true };
@@ -168,10 +168,20 @@ export async function translate(text, from, to, context = [], { kind = "chat", s
   }
 
   const model = kind === "caption" ? CAPTION_MODEL : CHAT_MODEL;
-  const result = await callModel(model, input, from, to, context, { system: SYSTEM_PROMPT, json: USE_JSON, effort: EFFORT, speaker, listener });
+  const result = await callModel(model, input, from, to, context, { system: SYSTEM_PROMPT, json: USE_JSON, effort: EFFORT, speaker, listener, tone });
   if (result.ok && cacheKey && result.text) cacheSet(cacheKey, result.text);
   return { text: result.text, ok: result.ok, ...(result.error ? { error: result.error } : {}) };
 }
+
+// The register a pair picked for their chat room (⋯ menu). It overrides reading the register from the
+// source, so one person's polite or casual habit does not decide how the other is spoken to. Sent with each
+// request (not in the cached system prompt).
+const TONE_LINES = {
+  casual:
+    "The two of them chose to talk casually with each other: translate into casual speech (Korean 반말, Japanese タメ口, plain forms without です/ます), even if the original is polite.",
+  polite:
+    "The two of them chose to talk politely with each other: translate into polite speech (Korean 존댓말 in 해요체, Japanese です/ます), even if the original is casual. Polite, not stiff: no 합쇼체 or 敬語 unless the original is that formal.",
+};
 
 // Models with the server-side refusal fallback. Claude Haiku 5.5 has none (sending it would fail).
 const HAS_FALLBACK = /^claude-(opus|sonnet|fable)-/;
@@ -186,13 +196,14 @@ export async function callModel(
   from,
   to,
   context = [],
-  { system = SYSTEM_PROMPT, json = false, effort = "low", speaker = null, listener = null } = {},
+  { system = SYSTEM_PROMPT, json = false, effort = "low", speaker = null, listener = null, tone = "auto" } = {},
 ) {
   const contextBlock = context.length
     ? `<context>\n${context.map((c) => `${escapeXml(c.speaker)}: ${escapeXml(c.text)}`).join("\n")}\n</context>\n\n`
     : "";
   // Who says it to whom: needed to resolve the subjects Korean and Japanese leave out.
   const whoBlock = speaker ? `Written by ${escapeXml(speaker)}${listener ? ` to ${escapeXml(listener)}` : ""}.\n` : "";
+  const toneBlock = TONE_LINES[tone] ? `${TONE_LINES[tone]}\n` : "";
   const started = Date.now();
   try {
     const response = await getClient().beta.messages.create({
@@ -208,7 +219,7 @@ export async function callModel(
         {
           role: "user",
           content:
-            `${contextBlock}${whoBlock}Source language: ${LANGS[from].name}\nTarget language: ${LANGS[to].name}\n\n` +
+            `${contextBlock}${whoBlock}${toneBlock}Source language: ${LANGS[from].name}\nTarget language: ${LANGS[to].name}\n\n` +
             `<text>\n${escapeXml(input)}\n</text>`,
         },
       ],

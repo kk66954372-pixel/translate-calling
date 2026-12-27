@@ -83,9 +83,10 @@ function toast(text, ms = 3200) {
   toastTimer = setTimeout(() => (el.hidden = true), ms);
 }
 
-function openModal(kind, text, buttons, data = null) {
+function openModal(kind, text, buttons, data = null, { column = false } = {}) {
   state.modal = { kind, data };
   $("#modal-text").textContent = text;
+  $("#modal-actions").classList.toggle("column", column);
   $("#modal-actions").replaceChildren(
     ...buttons.map(({ label, cls = "", onClick }) => {
       const b = document.createElement("button");
@@ -135,9 +136,9 @@ function ago(ts) {
   if (min < 60 * 24) return T.hoursAgo(Math.floor(min / 60));
   return T.daysAgo(Math.floor(min / 1440));
 }
-function statusText(p) {
-  if (p.online) return `● ${T.statusOnline}`;
-  return p.lastSeen ? T.lastSeen(ago(p.lastSeen)) : T.statusOffline;
+function statusText(p, tone = "auto") {
+  const base = p.online ? `● ${T.statusOnline}` : p.lastSeen ? T.lastSeen(ago(p.lastSeen)) : T.statusOffline;
+  return T.toneShort[tone] ? `${base} · ${T.toneShort[tone]}` : base;
 }
 
 const linkUrl = (code) => `${location.origin}/?room=${code}&openExternalBrowser=1`;
@@ -839,7 +840,7 @@ function renderPartner() {
   name.textContent = p.name;
   const status = document.createElement("small");
   status.className = `status ${p.online ? "on" : ""}`;
-  status.textContent = statusText(p);
+  status.textContent = statusText(p, room.tone);
   text.append(name, status);
   info.replaceChildren(av, text, langBadge(p.lang));
 }
@@ -866,7 +867,36 @@ function askHideRoom(room) {
     { label: T.hideRoom, cls: "danger", onClick: () => socket.emit("room:hide", { roomId: room.id }, (res) => res?.ok && toast(T.roomHidden)) },
   ]);
 }
-$("#room-menu-btn").addEventListener("click", () => askHideRoom(currentRoom()));
+// ⋯ in the chat header: how this room is translated (both people share it), and hiding the room.
+function openRoomMenu(room) {
+  if (!room?.partner) return;
+  const current = room.tone ?? "auto";
+  const tones = ["auto", "casual", "polite"].map((tone) => ({
+    label: `${tone === current ? "✓ " : ""}${T.tones[tone]}`,
+    cls: tone === current ? "primary" : "",
+    onClick: () => tone !== current && setTone(room, tone),
+  }));
+  openModal("room-menu", `${T.roomMenu}\n${T.roomMenuHelp}`, [
+    ...tones,
+    { label: T.hideRoom, cls: "danger", onClick: () => askHideRoom(room) },
+    { label: T.close, cls: "ghost" },
+  ], null, { column: true });
+}
+function setTone(room, tone) {
+  socket.emit("room:tone", { roomId: room.id, tone }, (res) => {
+    if (!res?.ok) toast(T.reconnecting);
+  });
+}
+socket.on("room:tone", ({ roomId, tone, by }) => {
+  const room = state.rooms.get(roomId);
+  if (!room) return;
+  room.tone = tone;
+  if (roomId === state.roomId) renderPartner();
+  const label = T.tones[tone].replace(/\s*[(（].*$/, "");
+  if (by === state.me?.id) toast(T.toneChanged(label));
+  else if (roomId === state.roomId) toast(T.toneChangedBy(room.partner?.name ?? "", label));
+});
+$("#room-menu-btn").addEventListener("click", () => openRoomMenu(currentRoom()));
 function onLongPress(el, fn) {
   let timer = null;
   let pressed = false;

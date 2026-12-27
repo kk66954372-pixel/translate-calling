@@ -51,7 +51,8 @@ export class ServerSTT {
       this.source = this.ctx.createMediaStreamSource(stream);
       this.node = new AudioWorkletNode(this.ctx, "pcm16k");
       // Only speech (plus a little before and after) is sent: recognition is billed by the audio sent.
-      this.gate = new VoiceGate();
+      // 1.2 s of trailing silence: long enough for the recognizer to hear a 1 s pause and end the sentence.
+      this.gate = new VoiceGate({ hangover: 12 });
       this.node.port.onmessage = (e) => {
         if (!this.running || this.h.shouldPause()) return;
         for (const chunk of this.gate.push(new Int16Array(e.data))) this.socket.emit("stt:audio", chunk.buffer);

@@ -159,6 +159,7 @@ async function memberRoom(uid, roomId) {
   const r = await getRoom(roomId);
   return r?.members.includes(uid) ? r : null;
 }
+const TONES = ["auto", "casual", "polite"];
 const partnerIdOf = (room, uid) => room.members.find((m) => m !== uid) ?? null;
 
 async function createRoom(memberIds, code = null) {
@@ -195,6 +196,7 @@ async function roomSummary(room, uid) {
     partner: partner ? { ...partner, ...presenceOf(pid) } : null,
     last: last ? { text: textFor(last, me ?? { id: uid }), ts: last.ts, mine: last.from === uid, kind: last.kind } : null,
     unread: await store.unread(room.id, uid),
+    tone: room.tone ?? "auto",
   };
 }
 async function sendSummaries(room) {
@@ -284,7 +286,7 @@ async function postMessage(uid, roomId, text, kind) {
   if (isViewing(pid, room.id)) await store.setLastRead(room.id, pid, msg.ts);
 
   (async () => {
-    const result = await translate(body, from, to, context, { kind, speaker: me.name, listener: partner.name });
+    const result = await translate(body, from, to, context, { kind, speaker: me.name, listener: partner.name, tone: room.tone });
     await store.updateMessage(room.id, msg.id, { translation: result.text, tlang: to, ok: result.ok, error: result.error });
     toMembers(room).emit(kind === "chat" ? "chat:translation" : "caption:translation", { roomId: room.id, id: msg.id, lang: to, ...result });
     if (kind !== "chat") return;
@@ -535,6 +537,23 @@ io.on("connection", (socket) => {
       await store.setLastRead(room.id, me, Date.now());
       toUser(me).emit("room:hidden", { roomId: room.id });
       ack?.({ ok: true });
+    }),
+  );
+
+  // How this pair wants to be translated: "auto" (read it from the chat), "casual" (반말/タメ口) or
+  // "polite" (존댓말/です・ます). Either person can change it; both see the change.
+  socket.on(
+    "room:tone",
+    safe(async ({ roomId, tone } = {}, ack) => {
+      const me = uid();
+      const room = await memberRoom(me, roomId);
+      if (!room || !TONES.includes(tone)) return ack?.({ ok: false });
+      if (room.tone !== tone) {
+        await store.setTone(room.id, tone);
+        room.tone = tone;
+        toMembers(room).emit("room:tone", { roomId: room.id, tone, by: me });
+      }
+      ack?.({ ok: true, tone });
     }),
   );
 
