@@ -590,6 +590,7 @@ function renderRooms() {
   if (waiting) $("#link-url").value = linkUrl(waiting.id);
 
   pwa.setBadge(paired.reduce((n, r) => n + (r.unread || 0), 0));
+  renderUsers(); // a new friend leaves the "online" list
 }
 
 socket.on("room:summary", (summary) => {
@@ -726,7 +727,11 @@ socket.on("users:update", (list) => {
 function renderUsers() {
   if (!state.me) return;
   const friends = new Map([...state.rooms.values()].filter((r) => r.partner).map((r) => [r.partner.id, r.id]));
-  const others = state.users.filter((u) => u.id !== state.me.id).sort((a, b) => (a.lang === state.me.lang) - (b.lang === state.me.lang));
+  // Friends already show a green dot in the chat list: list only other people, and hide the card when there are none.
+  const others = state.users
+    .filter((u) => u.id !== state.me.id && !friends.has(u.id))
+    .sort((a, b) => (a.lang === state.me.lang) - (b.lang === state.me.lang));
+  $("#online-card").hidden = others.length === 0;
   $("#online-count").textContent = others.length ? `${others.length}` : "";
   $("#nobody").hidden = others.length > 0;
   $("#user-list").replaceChildren(
@@ -997,7 +1002,10 @@ function renderEntry(entry, kind) {
 
   main.textContent = entry.text;
   if (!mine) main.classList.add("pending");
-  label.textContent = mine ? T.theySee : T.original;
+  // A flag says which language the small line is in (the old words are kept as a tooltip).
+  const other = entry.lang === "ko" ? "ja" : "ko";
+  label.textContent = mine ? FLAG[other] : FLAG[entry.lang];
+  label.title = mine ? T.theySee : T.original;
 
   bubble.append(main, sub);
   const meta = document.createElement("div");
@@ -1032,17 +1040,20 @@ function applyTranslation({ id, text, ok, lang, error }) {
   // lang = language of the translation), so someone may write in either language.
   if (r.mine) {
     // Big: what I wrote. Small: what my partner reads, or (if I wrote in their language) its meaning in mine.
-    r.label.textContent = lang === state.me.lang ? T.meaning : T.theySee;
+    r.label.textContent = FLAG[lang];
+    r.label.title = lang === state.me.lang ? T.meaning : T.theySee;
     r.subText.replaceChildren(text);
     r.sub.append(ttsButton(() => text, lang));
   } else if (r.entry.lang === state.me.lang) {
     // They wrote in my language: keep their own words big, the translation into their language small.
-    r.label.textContent = T.translationLabel;
+    r.label.textContent = FLAG[lang];
+    r.label.title = T.translationLabel;
     r.subText.replaceChildren(text);
     r.sub.append(ttsButton(() => text, lang));
   } else {
     // Big: the translation into my language. Small: the original, with its pronunciation.
     r.main.textContent = text;
+    r.label.textContent = FLAG[r.entry.lang];
     r.subText.replaceChildren(original);
     r.sub.append(ttsButton(() => original, r.entry.lang));
   }

@@ -5,9 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Ondo · 온도 · おんど</title>
   <meta name="description" content="한국어 ↔ 日本語 실시간 번역 채팅 & 통화 언어교환" />
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💬</text></svg>" />
+  <link rel="icon" href="/icons/logo.svg" type="image/svg+xml" />
   <link rel="manifest" href="/manifest.webmanifest" />
-  <meta name="theme-color" content="#2f5bea" />
+  <meta name="theme-color" content="#fff8f3" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#17110e" media="(prefers-color-scheme: dark)" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -20,8 +21,8 @@
   <section id="screen-setup" class="screen active">
     <div class="setup-card">
       <div class="brand">
-        <span class="logo">💬</span>
-        <h1>Ondo</h1>
+        <img class="logo-mark big" src="/icons/logo.svg" alt="" />
+        <h1 class="wordmark">Ondo<span class="deg">°</span></h1>
         <p class="brand-sub">온도 · おんど</p>
       </div>
       <p class="tagline">말하면 바로 번역돼요. 일본 친구와 채팅하고 통화하세요.<br />話すとすぐに翻訳。韓国の友達とチャットや通話をしよう。</p>
@@ -61,7 +62,7 @@
   <!-- 2. Home: my rooms, invite, people online -------------------------------->
   <section id="screen-home" class="screen">
     <header class="topbar">
-      <div class="brand-mini"><span class="logo">💬</span> Ondo</div>
+      <div class="brand-mini"><img class="logo-mark" src="/icons/logo.svg" alt="" /> <span class="wordmark">Ondo<span class="deg">°</span></span></div>
       <div class="me-chip" id="me-chip"></div>
     </header>
     <div id="mock-banner" class="banner" hidden data-i18n="mockMode"></div>
@@ -99,7 +100,7 @@
           <p class="muted small" data-i18n="linkWaiting"></p>
         </div>
       </div>
-      <div class="card">
+      <div id="online-card" class="card">
         <h2><span data-i18n="online"></span> <span id="online-count" class="count"></span></h2>
         <ul id="user-list" class="user-list"></ul>
         <p id="nobody" class="muted empty" data-i18n="nobody"></p>
