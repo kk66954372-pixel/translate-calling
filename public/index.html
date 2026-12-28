@@ -59,21 +59,63 @@
     </div>
   </section>
 
-  <!-- 2. Home: my rooms, invite, people online -------------------------------->
+  <!-- 2. Home: my chats (a messenger-style list). Invite, notifications and account open as sheets. -->
   <section id="screen-home" class="screen">
-    <header class="topbar">
+    <header class="topbar home-bar">
       <div class="brand-mini"><img class="logo-mark" src="/icons/logo.svg" alt="" /> <span class="wordmark">Ondo<span class="deg">°</span></span></div>
-      <div class="me-chip" id="me-chip"></div>
+      <div class="home-actions">
+        <button id="invite-open" class="icon-btn" type="button" data-i18n-label="inviteTitle">
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" fill="none"/></svg>
+        </button>
+        <button id="me-chip" class="me-btn" type="button"></button>
+      </div>
     </header>
     <div id="mock-banner" class="banner" hidden data-i18n="mockMode"></div>
-    <main class="lobby">
-      <div id="app-card" class="card app-card" hidden>
+    <main class="lobby home">
+      <button id="app-banner" class="notice" type="button" hidden>
+        <span id="app-banner-text"></span><span class="chev" aria-hidden="true">›</span>
+      </button>
+      <h2 class="section-title" data-i18n="myRooms"></h2>
+      <ul id="room-list" class="room-list"></ul>
+      <div id="rooms-empty" class="empty-state">
+        <img class="logo-mark big" src="/icons/logo.svg" alt="" />
+        <p data-i18n="noRooms"></p>
+        <button id="empty-invite" class="btn primary" type="button" data-i18n="inviteTitle"></button>
+      </div>
+    </main>
+  </section>
+
+  <!-- Sheets: their contents wait here and are moved into the open sheet -->
+  <div id="sheet-store" hidden>
+    <div id="sheet-invite" class="sheet-content">
+      <h2 data-i18n="inviteTitle"></h2>
+      <p class="muted" data-i18n="inviteDesc"></p>
+      <button id="link-btn" class="btn primary big" data-i18n="makeLink"></button>
+      <div id="link-box" class="link-box" hidden>
+        <input id="link-url" readonly />
+        <div class="link-actions">
+          <button id="copy-btn" class="btn primary" data-i18n="copy"></button>
+          <button id="share-btn" class="btn" data-i18n="share" hidden></button>
+        </div>
+        <p class="muted small" data-i18n="linkWaiting"></p>
+      </div>
+      <div id="online-card" class="online-block" hidden>
+        <h3><span data-i18n="online"></span> <span id="online-count" class="count"></span></h3>
+        <ul id="user-list" class="user-list"></ul>
+        <p id="nobody" class="muted empty" data-i18n="nobody"></p>
+      </div>
+    </div>
+    <div id="sheet-app" class="sheet-content">
+      <div id="app-card" class="app-card" hidden>
         <h2 id="app-card-title"></h2>
         <div id="app-card-body" class="muted"></div>
         <div id="app-card-actions" class="app-card-actions"></div>
       </div>
-      <div id="account-card" class="card account-card" hidden>
-        <h2 id="account-title"></h2>
+    </div>
+    <div id="sheet-me" class="sheet-content">
+      <div id="me-head" class="me-head"></div>
+      <div id="account-card" class="account-card" hidden>
+        <h3 id="account-title"></h3>
         <p id="account-desc" class="muted"></p>
         <div id="account-actions" class="login-block">
           <div id="g-btn-home" class="g-btn"></div>
@@ -82,60 +124,52 @@
         </div>
         <button id="logout-btn" class="btn ghost small-btn" type="button" hidden></button>
       </div>
-      <div class="card rooms-card">
-        <h2 data-i18n="myRooms"></h2>
-        <ul id="room-list" class="room-list"></ul>
-        <p id="rooms-empty" class="muted empty" data-i18n="noRooms"></p>
-      </div>
-      <div class="card invite-card">
-        <h2 data-i18n="inviteTitle"></h2>
-        <p class="muted" data-i18n="inviteDesc"></p>
-        <button id="link-btn" class="btn primary" data-i18n="makeLink"></button>
-        <div id="link-box" class="link-box" hidden>
-          <input id="link-url" readonly />
-          <div class="link-actions">
-            <button id="copy-btn" class="btn primary" data-i18n="copy"></button>
-            <button id="share-btn" class="btn" data-i18n="share" hidden></button>
-          </div>
-          <p class="muted small" data-i18n="linkWaiting"></p>
-        </div>
-      </div>
-      <div id="online-card" class="card">
-        <h2><span data-i18n="online"></span> <span id="online-count" class="count"></span></h2>
-        <ul id="user-list" class="user-list"></ul>
-        <p id="nobody" class="muted empty" data-i18n="nobody"></p>
-      </div>
-    </main>
-  </section>
+      <p id="me-version" class="muted small center"></p>
+    </div>
+  </div>
+  <div id="sheet" class="sheet" hidden>
+    <div class="sheet-panel" role="dialog">
+      <button id="sheet-close" class="sheet-close" type="button" aria-label="✕">✕</button>
+      <div id="sheet-slot"></div>
+    </div>
+  </div>
 
-  <!-- 3. Room: chat + call ------------------------------------------------------>
+  <!-- 3. Room: chat; a call takes the whole screen and can be folded down to a bar -->
   <section id="screen-room" class="screen">
     <header class="topbar room-bar">
-      <button id="leave-btn" class="btn ghost" data-i18n="back"></button>
+      <button id="leave-btn" class="icon-btn back-btn" type="button" aria-label="←">
+        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M15 5l-7 7 7 7" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+      </button>
       <div class="partner" id="partner-info"></div>
-      <button id="call-btn" class="btn primary call-btn">📞 <span data-i18n="voiceCall"></span></button>
-      <button id="room-menu-btn" class="btn ghost room-menu-btn" aria-label="⋯">⋯</button>
+      <button id="call-btn" class="icon-btn call-icon" type="button" data-i18n-label="voiceCall">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6.6 10.8a15.1 15.1 0 006.6 6.6l2.2-2.2a1 1 0 011-.25 11.4 11.4 0 003.6.57 1 1 0 011 1V20a1 1 0 01-1 1A17 17 0 013 4a1 1 0 011-1h3.5a1 1 0 011 1c0 1.25.2 2.45.57 3.57a1 1 0 01-.25 1z" fill="currentColor"/></svg>
+      </button>
+      <button id="room-menu-btn" class="icon-btn" type="button" aria-label="⋯">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="5" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="19" cy="12" r="2" fill="currentColor"/></svg>
+      </button>
     </header>
+    <button id="call-return" class="call-return" type="button" hidden>
+      <span class="dot"></span><span id="call-return-text"></span><span class="chev" aria-hidden="true">›</span>
+    </button>
 
     <div class="room-body">
       <div id="stage" class="stage" hidden>
         <audio id="remote-audio" autoplay></audio>
         <div class="call-head">
           <div class="avatar-big" id="remote-avatar"></div>
-          <div>
+          <div class="call-who">
             <div class="call-name" id="call-name"></div>
             <div class="call-status" id="call-status"></div>
           </div>
         </div>
 
-        <!-- What my partner says: their voice is heard as-is, the translation appears here -->
-        <div class="cap-block partner">
-          <div id="cap-partner" class="cap-main" data-i18n="captionHint"></div>
-          <div id="cap-partner-orig" class="cap-orig"></div>
-          <div id="cap-partner-interim" class="cap-interim"></div>
+        <!-- Captions of this call, newest at the bottom; the latest of my partner's is the big one -->
+        <div id="cap-feed" class="cap-feed">
+          <div id="cap-partner" class="cap-hint" data-i18n="captionHint"></div>
         </div>
+        <div id="cap-partner-interim" class="cap-interim"></div>
 
-        <!-- What I say, and how it is shown to my partner -->
+        <!-- What I am saying right now -->
         <div class="cap-block me">
           <span class="cap-label" data-i18n="you"></span>
           <span id="cap-me" class="cap-me-text"></span>
@@ -145,6 +179,7 @@
         <div class="controls">
           <button id="mic-btn" class="ctl on"><span>🎙️</span><small data-i18n="mic"></small></button>
           <button id="speak-btn" class="ctl speak"><span id="speak-flag">🇰🇷</span><small id="speak-label"></small></button>
+          <button id="fold-btn" class="ctl"><span>💬</span><small data-i18n="chatTab"></small></button>
           <button id="hangup-btn" class="ctl hangup"><span>📞</span><small data-i18n="hangup"></small></button>
         </div>
       </div>
@@ -154,7 +189,9 @@
         <div id="typing" class="typing" hidden data-i18n="typing"></div>
         <form id="composer" class="composer" autocomplete="off">
           <textarea id="msg-input" rows="1" maxlength="1000"></textarea>
-          <button class="btn primary" type="submit" data-i18n="send"></button>
+          <button id="send-btn" class="send-btn" type="submit" data-i18n-label="send" disabled>
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 19V5M5.5 11.5L12 5l6.5 6.5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+          </button>
         </form>
       </div>
     </div>

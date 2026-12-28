@@ -60,6 +60,7 @@ if ([...params.keys()].length) history.replaceState(null, "", location.pathname)
 // Helpers
 // ---------------------------------------------------------------------------
 function show(screen) {
+  if (screen !== "home") closeSheet();
   document.querySelectorAll(".screen").forEach((s) => s.classList.toggle("active", s.id === `screen-${screen}`));
   document.body.classList.toggle("room-open", screen === "room");
 }
@@ -70,9 +71,36 @@ function applyI18n() {
     const v = T[el.dataset.i18n];
     if (typeof v === "string") el.textContent = v;
   });
+  document.querySelectorAll("[data-i18n-label]").forEach((el) => {
+    const v = T[el.dataset.i18nLabel];
+    if (typeof v === "string") (el.title = v), el.setAttribute("aria-label", v);
+  });
   $("#msg-input").placeholder = T.typeMessage;
   renderSpeakBtn();
 }
+
+// ---- Bottom sheets (invite, notifications/install, my profile) ------------------------------------
+// The contents live in #sheet-store and are moved into the sheet while it is open.
+let sheetName = null;
+function openSheet(name) {
+  closeSheet();
+  sheetName = name;
+  $("#sheet-slot").append($(`#sheet-${name}`));
+  $("#sheet").hidden = false;
+}
+function closeSheet(name) {
+  if (!sheetName || (name && name !== sheetName)) return;
+  $("#sheet-store").append($(`#sheet-${sheetName}`));
+  sheetName = null;
+  $("#sheet").hidden = true;
+}
+$("#sheet-close").addEventListener("click", () => closeSheet());
+$("#sheet").addEventListener("click", (e) => e.target.id === "sheet" && closeSheet());
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape") return;
+  closeSheet();
+  if (["message-menu", "room-menu"].includes(state.modal?.kind)) closeModal();
+});
 
 let toastTimer;
 function toast(text, ms = 3200) {
@@ -538,9 +566,19 @@ navigator.serviceWorker?.addEventListener("message", (e) => {
 // ---------------------------------------------------------------------------
 function renderMe() {
   const chip = $("#me-chip");
-  chip.replaceChildren(avatar(state.me), document.createTextNode(state.me.name), langBadge(state.me.lang));
-  chip.querySelector(".avatar").style.cssText = "width:28px;height:28px;font-size:13px";
+  chip.replaceChildren(avatar(state.me));
+  chip.title = T.myProfile;
+  chip.setAttribute("aria-label", T.myProfile);
+  const name = document.createElement("b");
+  name.textContent = state.me.name;
+  $("#me-head").replaceChildren(avatar(state.me, "avatar xl"), name, langBadge(state.me.lang));
+  const v = document.querySelector('meta[name="app-version"]')?.content;
+  $("#me-version").textContent = v ? T.version(v.slice(0, 7)) : "";
 }
+$("#me-chip").addEventListener("click", () => openSheet("me"));
+$("#invite-open").addEventListener("click", () => openSheet("invite"));
+$("#empty-invite").addEventListener("click", () => openSheet("invite"));
+$("#app-banner").addEventListener("click", () => openSheet("app"));
 
 function sortedRooms() {
   return [...state.rooms.values()].sort((a, b) => (b.last?.ts ?? 0) - (a.last?.ts ?? 0));
@@ -552,8 +590,28 @@ function renderRooms() {
   const paired = rooms.filter((r) => r.partner);
   const waiting = rooms.find((r) => !r.partner);
 
-  $("#rooms-empty").hidden = paired.length > 0;
+  $("#rooms-empty").hidden = paired.length > 0 || Boolean(waiting);
+  const waitingRow = [];
+  if (waiting) {
+    // A link I sent that my friend has not opened yet: one tap shows it again.
+    const li = document.createElement("li");
+    li.className = "room-row waiting-row";
+    li.onclick = () => openSheet("invite");
+    const av = document.createElement("div");
+    av.className = "avatar waiting";
+    av.textContent = "⏳";
+    const mid = document.createElement("div");
+    mid.className = "room-mid";
+    const b = document.createElement("b");
+    b.textContent = T.waitingFriend;
+    const small = document.createElement("small");
+    small.textContent = T.tapForLink;
+    mid.append(b, small);
+    li.append(av, mid);
+    waitingRow.push(li);
+  }
   $("#room-list").replaceChildren(
+    ...waitingRow,
     ...paired.map((r) => {
       const li = document.createElement("li");
       li.className = "room-row";
@@ -608,6 +666,7 @@ socket.on("presence", ({ userId, online, lastSeen }) => {
 });
 
 socket.on("room:joined-by", ({ roomId, user }) => {
+  closeSheet("invite");
   toast(`🎉 ${T.friendJoined(user.name)}`, 5000);
   if (!state.roomId && $("#screen-home").classList.contains("active")) openRoom(roomId);
 });
@@ -637,7 +696,7 @@ if (navigator.share) {
 // ---- App card: install on the Home Screen, turn on notifications ----------------------------------
 let transferCode = null;
 
-function renderAppCard() {
+function renderAppCardBody() {
   const card = $("#app-card");
   if (!state.me) return;
   const notif = pwa.notificationState();
@@ -705,7 +764,15 @@ function renderAppCard() {
 
   card.hidden = true;
 }
-window.addEventListener("koja:installable", renderAppCard);
+// The card lives in a sheet; a slim banner on the home screen opens it.
+function renderAppCard() {
+  renderAppCardBody();
+  const card = $("#app-card");
+  $("#app-banner").hidden = card.hidden || !state.me;
+  $("#app-banner-text").textContent = $("#app-card-title").textContent;
+  if (card.hidden) closeSheet("app");
+}
+window.addEventListener("koja:installable", () => renderAppCard());
 
 function requestTransferCode() {
   const key = load("key", null);
@@ -856,7 +923,7 @@ setInterval(() => {
 
 function setRoomEnabled(on) {
   $("#msg-input").disabled = !on;
-  $("#composer button").disabled = !on;
+  updateSendBtn();
   $("#call-btn").disabled = !on;
   $("#typing").hidden = true;
 }
@@ -965,6 +1032,51 @@ function appendMessage(el) {
   if (nearBottom || el.classList.contains("mine")) list.scrollTop = list.scrollHeight;
 }
 
+// ---- Grouping: a date line when the day changes; messages sent in a row share one time and one avatar ----
+const dayKey = (ts) => new Date(ts).toDateString();
+function dayLabel(ts) {
+  const d = new Date(ts);
+  const today = new Date();
+  const yest = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
+  if (d.toDateString() === today.toDateString()) return T.today;
+  if (d.toDateString() === yest.toDateString()) return T.yesterday;
+  return d.toLocaleDateString(locale(), {
+    ...(d.getFullYear() !== today.getFullYear() ? { year: "numeric" } : {}),
+    month: "long",
+    day: "numeric",
+    weekday: "short",
+  });
+}
+function lastEntryEl() {
+  const items = $("#messages").children;
+  for (let i = items.length - 1; i >= 0; i--) {
+    const el = items[i];
+    if (el.dataset.from) return el;
+    if (el.classList.contains("date-sep")) return null; // a new day starts a new group
+  }
+  return null;
+}
+/** Before a message is added: a date line if needed; whether it continues the previous person's run. */
+function groupBefore(entry) {
+  const list = $("#messages");
+  const key = dayKey(entry.ts);
+  const lastSep = [...list.querySelectorAll(".date-sep")].pop();
+  if (!lastSep || lastSep.dataset.day !== key) {
+    const sep = document.createElement("li");
+    sep.className = "msg date-sep";
+    sep.dataset.day = key;
+    const span = document.createElement("span");
+    span.textContent = dayLabel(entry.ts);
+    sep.append(span);
+    list.append(sep);
+  }
+  const prev = lastEntryEl();
+  const cont = Boolean(prev && prev.dataset.from === entry.from && entry.ts - Number(prev.dataset.ts) < 5 * 60_000);
+  // Same person within the same minute: only the last one shows the time.
+  if (cont && timeStr(Number(prev.dataset.ts)) === timeStr(entry.ts)) prev.classList.add("no-time");
+  return cont;
+}
+
 function ttsButton(getText, lang) {
   const b = document.createElement("button");
   b.className = "tts";
@@ -982,8 +1094,18 @@ function ttsButton(getText, lang) {
  */
 function renderEntry(entry, kind) {
   const mine = entry.from === state.me.id;
+  const cont = groupBefore(entry);
   const li = document.createElement("li");
-  li.className = `msg ${mine ? "mine" : "theirs"}`;
+  li.className = `msg ${mine ? "mine" : "theirs"}${cont ? " cont" : ""}`;
+  li.dataset.from = entry.from;
+  li.dataset.ts = String(entry.ts);
+  if (!mine) {
+    // Their first message in a run gets their avatar; the rest line up beside it.
+    const p = currentRoom()?.partner;
+    const av = cont || !p ? document.createElement("div") : avatar(p, "avatar msg-av");
+    if (cont || !p) av.className = "msg-av spacer";
+    li.append(av);
+  }
   const bubble = document.createElement("div");
   bubble.className = "bubble";
   const main = document.createElement("div");
@@ -1017,17 +1139,51 @@ function renderEntry(entry, kind) {
     meta.append(k);
   }
   meta.append(timeStr(entry.ts));
-  li.append(bubble, meta);
+  const body = document.createElement("div");
+  body.className = "msg-body";
+  body.append(bubble, meta);
+  li.append(body);
   appendMessage(li);
 
-  const record = { entry, mine, main, sub, subText, label, translation: null };
+  const record = { entry, mine, kind, main, sub, subText, label, translation: null };
   messageEls.set(entry.id, record);
+  onLongPress(bubble, () => openMessageMenu(record));
   return record;
+}
+
+// Long press (right click on a computer) on a message: copy, listen, translate again.
+function openMessageMenu(r) {
+  const buttons = [{ label: `📋 ${T.copyText}`, onClick: () => copyText(r.main.textContent).then(() => toast(T.copiedText, 1500)) }];
+  const otherText = r.subText.textContent;
+  const otherLangCode = r.otherLang;
+  if (r.translation !== null && otherText && otherLangCode) {
+    const flag = FLAG[otherLangCode];
+    buttons.push({ label: `📋 ${T.copyOther(flag)}`, onClick: () => copyText(otherText).then(() => toast(T.copiedText, 1500)) });
+    buttons.push({ label: T.listenOther(flag), onClick: () => speak(otherText, SPEECH_LANG[otherLangCode], { rate: 0.95 }) });
+  }
+  if (!r.main.classList.contains("pending")) buttons.push({ label: `🔄 ${T.retranslate}`, onClick: () => retranslate(r) });
+  buttons.push({ label: T.close, cls: "ghost" });
+  const preview = r.main.textContent.length > 60 ? `${r.main.textContent.slice(0, 60)}…` : r.main.textContent;
+  openModal("message-menu", preview, buttons, null, { column: true });
+}
+function retranslate(r) {
+  const pending = document.createElement("span");
+  pending.innerHTML = '<span class="spinner"></span>';
+  pending.append(T.retranslating);
+  const before = [...r.subText.childNodes];
+  r.subText.replaceChildren(pending);
+  socket.emit("chat:retranslate", { roomId: state.roomId, id: r.entry.id }, (res) => {
+    if (res?.ok) return;
+    if (r.subText.contains(pending)) r.subText.replaceChildren(...before);
+    const why = { daily_limit: T.dailyLimit, no_credit: T.noCredit, rate_limited: "⏳" }[res?.error] ?? T.translateFailed;
+    toast(`⚠️ ${why}`);
+  });
 }
 
 function applyTranslation({ id, text, ok, lang, error }) {
   const r = messageEls.get(id);
   if (!r) return null;
+  r.sub.querySelector(".tts")?.remove(); // translated again: one listen button only
   r.translation = ok ? text : null;
   r.main.classList.remove("pending");
   const original = r.entry.text;
@@ -1042,18 +1198,21 @@ function applyTranslation({ id, text, ok, lang, error }) {
     // Big: what I wrote. Small: what my partner reads, or (if I wrote in their language) its meaning in mine.
     r.label.textContent = FLAG[lang];
     r.label.title = lang === state.me.lang ? T.meaning : T.theySee;
+    r.otherLang = lang;
     r.subText.replaceChildren(text);
     r.sub.append(ttsButton(() => text, lang));
   } else if (r.entry.lang === state.me.lang) {
     // They wrote in my language: keep their own words big, the translation into their language small.
     r.label.textContent = FLAG[lang];
     r.label.title = T.translationLabel;
+    r.otherLang = lang;
     r.subText.replaceChildren(text);
     r.sub.append(ttsButton(() => text, lang));
   } else {
     // Big: the translation into my language. Small: the original, with its pronunciation.
     r.main.textContent = text;
     r.label.textContent = FLAG[r.entry.lang];
+    r.otherLang = r.entry.lang;
     r.subText.replaceChildren(original);
     r.sub.append(ttsButton(() => original, r.entry.lang));
   }
@@ -1070,8 +1229,15 @@ socket.on("chat:translation", (t) => t.roomId === state.roomId && applyTranslati
 let typingSent = false;
 let typingTimer;
 const sendTyping = (typing) => state.roomId && socket.emit("chat:typing", { roomId: state.roomId, typing });
+// Tapping ↑ must not take the focus from the text box (on iPhone that closes the keyboard).
+$("#send-btn").addEventListener("pointerdown", (e) => e.preventDefault());
+function updateSendBtn() {
+  const input = $("#msg-input");
+  $("#send-btn").disabled = input.disabled || !input.value.trim();
+}
 $("#msg-input").addEventListener("input", (e) => {
   const el = e.target;
+  updateSendBtn();
   el.style.height = "auto";
   el.style.height = `${Math.min(el.scrollHeight, 120)}px`;
   if (!typingSent) {
@@ -1101,6 +1267,8 @@ $("#composer").addEventListener("submit", (e) => {
   });
   input.value = "";
   input.style.height = "auto";
+  updateSendBtn();
+  input.focus(); // keep the keyboard up after tapping ↑
   clearTimeout(typingTimer);
   sendTyping(false);
   typingSent = false;
@@ -1117,9 +1285,8 @@ socket.on("chat:typing", ({ roomId, typing }) => {
 // ---------------------------------------------------------------------------
 const remoteAudio = $("#remote-audio");
 let callTimer = null;
-let partnerCapTimer = null;
-let myCapTimer = null;
-let lastMyCaptionId = null;
+// Lines in the call's caption feed, by caption id.
+const capLines = new Map();
 
 function setupCall() {
   call = new Call(socket, getIceServers);
@@ -1173,12 +1340,62 @@ function setupCall() {
   });
 }
 
-function setPartnerCaption(main, orig = "") {
-  const el = $("#cap-partner");
-  el.classList.toggle("hint", !main);
-  el.textContent = main || T.captionHint;
-  $("#cap-partner-orig").textContent = orig;
+// ---- Caption feed: everything said on this call, newest (and biggest) at the bottom ----
+function resetCapFeed() {
+  capLines.clear();
+  const hint = document.createElement("div");
+  hint.id = "cap-partner";
+  hint.className = "cap-hint";
+  hint.textContent = T.captionHint;
+  $("#cap-feed").replaceChildren(hint);
 }
+function addCapLine(cap, mine) {
+  $("#cap-partner")?.remove();
+  const feed = $("#cap-feed");
+  const line = document.createElement("div");
+  line.className = `cap-line ${mine ? "mine" : "theirs"} pending`;
+  const main = document.createElement("div");
+  main.className = "cap-main";
+  main.textContent = cap.text;
+  const sub = document.createElement("div");
+  sub.className = "cap-sub";
+  line.append(main, sub);
+  feed.querySelectorAll(".cap-line.latest").forEach((el) => el.classList.remove("latest"));
+  line.classList.add("latest");
+  feed.append(line);
+  capLines.set(cap.id, { line, main, sub, cap, mine });
+  while (feed.children.length > 40) {
+    const first = feed.firstElementChild;
+    first.remove();
+  }
+  feed.scrollTop = feed.scrollHeight;
+}
+function translateCapLine(t) {
+  const c = capLines.get(t.id);
+  if (!c) return;
+  c.line.classList.remove("pending");
+  if (!t.ok) return;
+  // Mine: what I said, then what they read. Theirs: the version in my language big, the other one small.
+  if (c.mine || c.cap.lang === state.me.lang) c.sub.textContent = t.text;
+  else {
+    c.main.textContent = t.text;
+    c.sub.textContent = c.cap.text;
+  }
+  const feed = $("#cap-feed");
+  feed.scrollTop = feed.scrollHeight;
+}
+
+// ---- Full-screen call, folded down to a bar to look at the chat ----
+function setCallFolded(on) {
+  document.body.classList.toggle("call-folded", on);
+  $("#call-return").hidden = !on;
+  if (on) {
+    const list = $("#messages");
+    requestAnimationFrame(() => (list.scrollTop = list.scrollHeight));
+  }
+}
+$("#fold-btn").addEventListener("click", () => setCallFolded(true));
+$("#call-return").addEventListener("click", () => setCallFolded(false));
 
 function openStage() {
   $("#stage").hidden = false;
@@ -1190,7 +1407,10 @@ function openStage() {
     av.textContent = [...p.name][0]?.toUpperCase() ?? "?";
     $("#call-name").textContent = p.name;
   }
-  setPartnerCaption("");
+  resetCapFeed();
+  setCallFolded(false);
+  document.body.classList.add("in-call");
+  $("#call-return-text").textContent = `${T.callOngoing} · ${T.backToCall}`;
   ["#cap-partner-interim", "#cap-me", "#cap-me-translated"].forEach((sel) => ($(sel).textContent = ""));
   state.mic = true;
   $("#mic-btn").classList.add("on");
@@ -1218,7 +1438,9 @@ document.addEventListener("visibilitychange", () => {
 function closeStage() {
   serverSttFailed = false;
   $("#stage").hidden = true;
-  $("#stage").classList.remove("reconnecting");
+  $("#stage").classList.remove("reconnecting", "speaking");
+  document.body.classList.remove("in-call");
+  setCallFolded(false);
   $("#call-btn").hidden = false;
   keepAwake(false);
   stopRecognition();
@@ -1244,21 +1466,17 @@ function startTimer() {
           ? ` · 🎙️ ${T.listening}`
           : "";
     $("#call-status").textContent = `${mm}:${ss}${live}`;
+    $("#call-return-text").textContent = `${T.callOngoing} ${mm}:${ss} · ${T.backToCall}`;
   };
   tick();
   callTimer = setInterval(tick, 1000);
 }
 
-function showMyCaption(text, translated = "") {
-  clearTimeout(myCapTimer);
+// What I am saying right now (it moves into the feed once the sentence is done).
+function showMyCaption(text) {
   $("#cap-me").textContent = text;
-  $("#cap-me-translated").textContent = translated;
-  if (translated) {
-    myCapTimer = setTimeout(() => {
-      $("#cap-me").textContent = "";
-      $("#cap-me-translated").textContent = "";
-    }, 10000);
-  }
+  $("#cap-me-translated").textContent = "";
+  $("#stage").classList.toggle("me-speaking", Boolean(text));
 }
 
 // Captions: prefer server-side recognition (works on phones, uses the echo-cancelled call audio);
@@ -1355,9 +1573,9 @@ socket.on("speech:interim", ({ roomId, text }) => {
 socket.on("caption", (cap) => {
   if (cap.roomId !== state.roomId) return;
   renderEntry(cap, "caption");
+  addCapLine(cap, cap.from === state.me.id);
   if (cap.from === state.me.id) {
-    lastMyCaptionId = cap.id;
-    showMyCaption(cap.text);
+    showMyCaption("");
   } else {
     $("#cap-partner-interim").textContent = "";
     $("#stage").classList.remove("speaking");
@@ -1366,17 +1584,8 @@ socket.on("caption", (cap) => {
 
 socket.on("caption:translation", (t) => {
   if (t.roomId !== state.roomId) return;
-  const r = applyTranslation(t);
-  if (!r || !t.ok) return;
-  if (r.mine) {
-    if (t.id === lastMyCaptionId) showMyCaption(r.entry.text, t.text);
-    return;
-  }
-  // Show the version in my language big, whichever language my partner spoke.
-  if (r.entry.lang === state.me.lang) setPartnerCaption(r.entry.text, t.text);
-  else setPartnerCaption(t.text, r.entry.text);
-  clearTimeout(partnerCapTimer);
-  partnerCapTimer = setTimeout(() => setPartnerCaption(""), 12000);
+  applyTranslation(t);
+  if (!t.again) translateCapLine(t);
 });
 
 $("#call-btn").addEventListener("click", () => {

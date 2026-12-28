@@ -653,6 +653,40 @@ io.on("connection", (socket) => {
   // ---- Chat ----------------------------------------------------------------------------
   socket.on("chat:send", safe(async ({ roomId, text } = {}, ack) => ack?.(await postMessage(uid(), roomId, text, "chat"))));
 
+  // Translate one message again (long-press menu). Both people see the new translation.
+  socket.on(
+    "chat:retranslate",
+    safe(async ({ roomId, id } = {}, ack) => {
+      const me = uid();
+      const room = await memberRoom(me, roomId);
+      if (!room || typeof id !== "string") return ack?.({ ok: false });
+      if (!allow(me)) return ack?.({ ok: false, error: "rate_limited" });
+      const recent = await store.recentMessages(room.id, 300);
+      const i = recent.findIndex((m) => m.id === id);
+      if (i < 0) return ack?.({ ok: false });
+      const msg = recent[i];
+      const listenerId = msg.from === me ? partnerIdOf(room, me) : me;
+      const speaker = await getProfile(msg.from);
+      const listener = listenerId && (await getProfile(listenerId));
+      const context = recent.slice(Math.max(0, i - 10), i).map((m) => ({ speaker: m.name, text: m.text }));
+      const to = otherLang(msg.lang);
+      const result = await translate(msg.text, msg.lang, to, context, {
+        kind: msg.kind ?? "chat",
+        speaker: speaker?.name ?? msg.name,
+        listener: listener?.name,
+        tone: room.tone,
+        fresh: true,
+      });
+      if (result.ok) {
+        // A failed retry keeps the translation that was there.
+        await store.updateMessage(room.id, msg.id, { translation: result.text, tlang: to, ok: true, error: null });
+        const event = msg.kind === "caption" ? "caption:translation" : "chat:translation";
+        toMembers(room).emit(event, { roomId: room.id, id: msg.id, lang: to, ...result, again: true });
+      }
+      ack?.({ ok: result.ok, error: result.error });
+    }),
+  );
+
   socket.on(
     "chat:typing",
     safe(async ({ roomId, typing } = {}) => {

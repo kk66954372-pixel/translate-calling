@@ -142,7 +142,7 @@ function escapeXml(s) {
  * @param {{kind?: "chat"|"caption"}} [options]
  * @returns {Promise<{text: string, ok: boolean, error?: string}>}
  */
-export async function translate(text, from, to, context = [], { kind = "chat", speaker, listener, tone = "auto" } = {}) {
+export async function translate(text, from, to, context = [], { kind = "chat", speaker, listener, tone = "auto", fresh = false } = {}) {
   const input = String(text || "").trim().slice(0, MAX_INPUT_CHARS);
   if (!input) return { text: "", ok: true };
   if (from === to) return { text: input, ok: true };
@@ -150,7 +150,8 @@ export async function translate(text, from, to, context = [], { kind = "chat", s
   // Only cache context-free lookups for short phrases; longer lines depend on context.
   // The speaker is part of the key: "나도" can become 僕も or 私も depending on who says it.
   const cacheKey = input.length <= 20 ? `${kind}:${from}>${to}:${speaker ?? ""}:${tone}:${input}` : null;
-  if (cacheKey) {
+  if (cacheKey && !fresh) {
+    // fresh: asked to translate again, so a cached answer would only repeat the one they did not like
     const hit = cacheGet(cacheKey);
     if (hit !== undefined) return { text: hit, ok: true };
   }
